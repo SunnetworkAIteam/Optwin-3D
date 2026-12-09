@@ -35,7 +35,6 @@ export async function openExplore() {
         <span class="ex-ic"><svg viewBox="0 0 24 24"><path d="M12 16V4M6 10l6-6 6 6M4 20h16" /></svg></span>
         <b>Choose your model</b>
       </label>      <div class="ex-recent" id="ex-recent"></div>
-      <p class="ex-foot">Fitting a single component? <button class="link" type="button" id="ex-part">Measure it on its own</button></p>
     </div>`);
   const drop = $("#ex-drop");
   $("#ex-file").onchange = (e) => start(e.target.files[0]);
@@ -47,10 +46,6 @@ export async function openExplore() {
   drop.ondrop = (e) => {
     e.preventDefault();
     start(e.dataTransfer.files[0]);
-  };
-  $("#ex-part").onclick = () => {
-    closeModal();
-    $("#up-part").click();
   };
   const list = await recent();
   const box = $("#ex-recent");

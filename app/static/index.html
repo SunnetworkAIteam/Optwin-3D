@@ -118,14 +118,14 @@
 
           <!-- ===== Boards ===== -->
           <section class="page" id="page-home" data-page="home">
-            <div class="bp" id="home-main">
+            <nav class="ctabs hist-bar" aria-label="PCB views">
+              <a class="ctab-link" href="#/twin">Twin</a><a class="ctab-link" href="#/twin?c=photo">Photo &amp; edit</a
+              ><span class="ctab-on">History</span>
+            </nav>            <div class="bp" id="home-main">
               <!-- start: add a board, other ways to start, this month, your boards, activity and what needs attention -->
               <div class="bp-start" id="start">
                 <header class="bp-head">
                   <div>
-                    <nav class="ctabs hist-tabs" aria-label="Views"><a class="ctab-link" href="#/twin">Twin</a><span class="on">History</span></nav>
-                    <h1>History</h1>
-                    <p>Every twin you've built, every change made to it, and what needs a closer look.</p>
                   </div>
                   <label class="bp-search"
                     ><svg viewBox="0 0 24 24">
@@ -257,9 +257,7 @@
               <div class="stage-wrap">
                 <nav id="ctabs" class="ctabs" aria-label="PCB views">
                   <button data-c="3d" class="on">Twin</button><button data-c="photo" disabled>Photo &amp; edit</button
-                  ><a class="ctab-link" href="#/boards/history">History</a><a class="ctab-link" href="#/boards/attention"
-                    >Needs attention<em class="w hidden" id="ct-att-n">0</em></a
-                  >
+                  ><a class="ctab-link" href="#/boards/history">History</a>
                   <div class="right" id="board-title"></div>
                 </nav>
                 <div class="stage" id="stage">

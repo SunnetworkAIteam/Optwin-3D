@@ -61,13 +61,13 @@ export async function selectBoard(bid, keepTab = false, force = false) {
   drawSwitcher();
 }
 
-onPage("twin", async ({ board }) => {
+onPage("twin", async ({ board, c }) => {
   const ready = S.boards.filter((b) => b.status === "ready");
   const bid = board || S.current || ready.at(-1)?.id;
   if (!bid) return go("/boards");
-  if (!board) return go(`/twin/${bid}`);
+  if (!board) return go(`/twin/${bid}${c ? `?c=${c}` : ""}`); // keep "open Photo & edit" from the History bar
   const b = S.boards.find((x) => x.id === bid);
-  crumbs([["Workspace", "#/boards"], [b?.name || "3D view"]]);
+  crumbs([["History", "#/boards"], [b?.name || "3D view"]]);
   if (b && b.status !== "ready") {
     S.wanted = bid;
     showBusy(
@@ -77,11 +77,10 @@ onPage("twin", async ({ board }) => {
   }
   await selectBoard(bid, true);
   viewer.resize();
-  if (S.openPhotoTab) {
-    S.openPhotoTab = false; // asked for from the Boards page ("parts to check")
+  if (S.openPhotoTab || (c === "photo" && S.data?.has_photo)) {
+    S.openPhotoTab = false; // asked for from History ("parts to check") or its Photo & edit tab
     ctab("photo");
-  }
-});
+  } else if (c !== "photo" && S.cTab === "photo") ctab("3d");});
 
 // ------------------------------------------------------------------ Twin / Photo & edit
 export function ctab(t) {

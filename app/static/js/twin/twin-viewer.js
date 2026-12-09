@@ -345,34 +345,182 @@ export class TwinViewer extends Viewer {
       (q) => q.h > WALKABLE_MM && pu > q.u0 - r && pu < q.u1 + r && pv > q.v0 - r && pv < q.v1 + r,
     );
   }
-  /** A free spot next to a part, facing it (or null when the part is boxed in). */
-  _spotNear(id) {
-    const q = this.buildings?.find((b) => b.id === id);
-    if (!q) return null;
+  /** Walk (animated) to a part and face it, going around anything in the way; `onArrive` runs on arrival. */
+  walkTo(id, onArrive) {
+    if (!this.walker) return;
+    const w = this.walker,
+      q = this.buildings?.find((x) => x.id === id);
+    if (!q) return onArrive?.();
+    // every place the walker can actually reach from where it stands, then the reachable spot closest to the part
+    const G = this._grid(),
+      reach = this._reach(G);
     const cu = (q.u0 + q.u1) / 2,
       cv = (q.v0 + q.v1) / 2;
     let best = null;
-    for (let d = this.walkerR * 2.5; d < this.walkBasis.size * 0.2 && !best; d += this.walkerR)
-      for (let a = 0; a < Math.PI * 2; a += Math.PI / 12) {
-        const pu = cu + Math.cos(a) * ((q.u1 - q.u0) / 2 + d),
-          pv = cv + Math.sin(a) * ((q.v1 - q.v0) / 2 + d);
-        if (this._blocked(pu, pv)) continue;
-        const dist = Math.hypot(pu - this.walker.u, pv - this.walker.v);
-        if (!best || dist < best.dist) best = { u: pu, v: pv, dist, face: [cu, cv] };
-      }
-    return best;
+    for (let k = 0; k < reach.length; k++) {
+      if (!reach[k]) continue;
+      const [u, v] = G.at(k % G.W, Math.floor(k / G.W));
+      const edge = Math.hypot(Math.max(q.u0 - u, 0, u - q.u1), Math.max(q.v0 - v, 0, v - q.v1));
+      const score = edge + 0.02 * Math.hypot(u - w.u, v - w.v); // closest to the part, then the shorter walk
+      if (!best || score < best.score) best = { u, v, score };
+    }
+    if (!best) return onArrive?.();
+    const path = this._findPath(w.u, w.v, best.u, best.v) || [[best.u, best.v]];
+    const [pu, pv] = path.shift();
+    w.target = { u: pu, v: pv, path, face: [cu, cv], onArrive, part: id, since: performance.now() };
   }
-  /** Walk (animated) to a part and face it; `onArrive` runs when the walker gets there. */
-  walkTo(id, onArrive) {
-    if (!this.walker) return;
-    const spot = this._spotNear(id);
-    if (!spot) return onArrive?.();
-    this.walker.target = { u: spot.u, v: spot.v, face: spot.face, onArrive, since: performance.now() };
+  /** The walking grid over the board: cell size, cell centers and which cells are free. */
+  _grid() {
+    const b = this.bounds;
+    const c = Math.max(this.walkerR * 0.8, (b.u1 - b.u0) / 260);
+    const W = Math.ceil((b.u1 - b.u0) / c),
+      H = Math.ceil((b.v1 - b.v0) / c);
+    const at = (i, j) => [b.u0 + (i + 0.5) * c, b.v0 + (j + 0.5) * c];
+    const cell = (u, v) => [
+      Math.min(W - 1, Math.max(0, Math.floor((u - b.u0) / c))),
+      Math.min(H - 1, Math.max(0, Math.floor((v - b.v0) / c))),
+    ];
+    const free = new Int8Array(W * H).fill(-1); // -1 not checked yet, 0 blocked, 1 free
+    const ok = (i, j) => {
+      const k = j * W + i;
+      if (free[k] < 0) free[k] = this._blocked(...at(i, j)) ? 0 : 1;
+      return free[k] === 1;
+    };
+    return { W, H, at, cell, ok };
   }
-  /** Walk to a point on the board (board-plane coordinates). */
+  /** Which grid cells the walker can reach from where it stands (a flood fill). */
+  _reach(G) {
+    const { W, H, ok } = G;
+    const seen = new Uint8Array(W * H);
+    const [si, sj] = G.cell(this.walker.u, this.walker.v);
+    const stack = [sj * W + si];
+    seen[stack[0]] = 1;
+    while (stack.length) {
+      const k = stack.pop(),
+        i = k % W,
+        j = Math.floor(k / W);
+      for (let di = -1; di <= 1; di++)
+        for (let dj = -1; dj <= 1; dj++) {
+          const ni = i + di,
+            nj = j + dj;
+          if ((!di && !dj) || ni < 0 || nj < 0 || ni >= W || nj >= H) continue;
+          const nk = nj * W + ni;
+          if (seen[nk] || !ok(ni, nj)) continue;
+          if (di && dj && (!ok(i + di, j) || !ok(i, j + dj))) continue;
+          seen[nk] = 1;
+          stack.push(nk);
+        }
+    }
+    return seen;
+  }
+  /** Walk to a point on the board (board-plane coordinates), going around anything in the way. */
   walkToPoint(u, v) {
     if (!this.walker) return;
-    this.walker.target = { u, v, since: performance.now() };
+    this._setRoute(u, v, {});
+  }
+  _setRoute(u, v, extra) {
+    const w = this.walker;
+    const path = this._findPath(w.u, w.v, u, v) || [[u, v]]; // no route: head straight and stop where blocked
+    const [pu, pv] = path.shift();
+    w.target = { u: pu, v: pv, path, ...extra, since: performance.now(), started: performance.now() };
+  }
+  /** True when the straight line between two points is free to walk. */
+  _clear(u0, v0, u1, v1) {
+    const step = this.walkerR * 0.5;
+    const n = Math.max(1, Math.ceil(Math.hypot(u1 - u0, v1 - v0) / step));
+    for (let i = 1; i <= n; i++) if (this._blocked(u0 + ((u1 - u0) * i) / n, v0 + ((v1 - v0) * i) / n)) return false;
+    return true;
+  }
+  /** A walkable route on a grid (A*), straightened so the walker takes the fewest turns. */
+  _findPath(su, sv, eu, ev) {
+    if (this._clear(su, sv, eu, ev)) return [[eu, ev]];
+    const { W, H, at, cell, ok } = this._grid();
+    const [si, sj] = cell(su, sv),
+      [ei, ej] = cell(eu, ev);
+    const g = new Float32Array(W * H).fill(Infinity),
+      from = new Int32Array(W * H).fill(-1);
+    // a small binary heap of [score, cell] keeps the search fast on big boards
+    const heap = [];
+    const push = (s, k) => {
+      heap.push([s, k]);
+      let x = heap.length - 1;
+      while (x > 0) {
+        const p = (x - 1) >> 1;
+        if (heap[p][0] <= heap[x][0]) break;
+        [heap[p], heap[x]] = [heap[x], heap[p]];
+        x = p;
+      }
+    };
+    const pop = () => {
+      const top = heap[0],
+        last = heap.pop();
+      if (heap.length) {
+        heap[0] = last;
+        let x = 0;
+        for (;;) {
+          const l = 2 * x + 1,
+            r = l + 1;
+          let m = x;
+          if (l < heap.length && heap[l][0] < heap[m][0]) m = l;
+          if (r < heap.length && heap[r][0] < heap[m][0]) m = r;
+          if (m === x) break;
+          [heap[m], heap[x]] = [heap[x], heap[m]];
+          x = m;
+        }
+      }
+      return top;
+    };
+    const start = sj * W + si,
+      end = ej * W + ei;
+    g[start] = 0;
+    push(0, start);
+    let found = false,
+      steps = 0;
+    while (heap.length && steps++ < W * H * 2) {
+      const k = pop()[1];
+      if (k === end) {
+        found = true;
+        break;
+      }
+      const i = k % W,
+        j = Math.floor(k / W);
+      for (let di = -1; di <= 1; di++)
+        for (let dj = -1; dj <= 1; dj++) {
+          if (!di && !dj) continue;
+          const ni = i + di,
+            nj = j + dj;
+          if (ni < 0 || nj < 0 || ni >= W || nj >= H) continue;
+          const nk = nj * W + ni;
+          if (nk !== end && !ok(ni, nj)) continue;
+          if (di && dj && (!ok(i + di, j) || !ok(i, j + dj))) continue; // no cutting corners
+          const ng = g[k] + (di && dj ? 1.414 : 1);
+          if (ng >= g[nk]) continue;
+          g[nk] = ng;
+          from[nk] = k;
+          push(ng + Math.hypot(ei - ni, ej - nj), nk);
+        }
+    }
+    if (!found) return null;
+    const cells = [];
+    for (let k = end; k >= 0 && k !== start; k = from[k]) cells.unshift(at(k % W, Math.floor(k / W)));
+    cells[cells.length - 1] = [eu, ev];
+    // straighten: from each point, jump to the farthest point still in plain sight
+    const out = [];
+    let cu = su,
+      cv = sv,
+      x = 0;
+    while (x < cells.length) {
+      let far = x;
+      for (let y = cells.length - 1; y > x; y--)
+        if (this._clear(cu, cv, cells[y][0], cells[y][1])) {
+          far = y;
+          break;
+        }
+      out.push(cells[far]);
+      [cu, cv] = cells[far];
+      x = far + 1;
+    }
+    return out;
   }
   /** Mouse controls in walk mode: click the ground to walk there, drag to look around, scroll to zoom. */
   _installWalkMouse() {
@@ -446,10 +594,18 @@ export class TwinViewer extends Viewer {
         du_ = t.u - w.u,
         dv_ = t.v - w.v,
         dist = Math.hypot(du_, dv_);
-      if (dist < this.walkerR * 0.8 || performance.now() - t.since > 12000) {
+      if (t.path?.length && (dist < this.walkerR * 1.2 || performance.now() - t.since > 8000)) {
+        [t.u, t.v] = t.path.shift(); // on to the next turn of the route
+        t.since = performance.now();
+      } else if (dist < this.walkerR * 0.8 || performance.now() - t.since > 12000) {
         if (t.face) w.heading = Math.atan2(t.face[1] - w.v, t.face[0] - w.u);
         w.target = null;
         this._hopAt = performance.now(); // a happy hop on arrival
+        if (t.part != null) {
+          this.near = t.part; // arrived at the part that was clicked: no card for whatever is next to it
+          this._holdNear = [w.u, w.v]; // keep it that way until the walker moves on
+          this.apply({ highlight: [t.part], options: [] });
+        }
         t.onArrive?.();
       } else {
         const want = Math.atan2(dv_, du_);
@@ -525,7 +681,10 @@ export class TwinViewer extends Viewer {
         best = q.id;
       }
     }
-    if (best !== this.near) {
+    if (this._holdNear && Math.hypot(w.u - this._holdNear[0], w.v - this._holdNear[1]) > this.walkerR)
+      this._holdNear = null;
+    if (best !== this.near && !w.target && !this._holdNear) {
+      // only while walking freely: on the way to a clicked part, passing other parts shows nothing
       this.near = best;
       this.apply({ highlight: best != null ? [best] : [], options: [] });
       this.onNear?.(best);
