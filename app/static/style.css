@@ -4987,4 +4987,4 @@ body[data-page="splash"] #content {
 .modal:has(.ex) { width: min(420px, 100%); padding: 20px 22px; }
 .ex h3 { margin-bottom: 14px; }
 .ex-drop { padding: 22px 16px; }
-.hz-copy { margin-top: 28px; }
+.hz-copy { margin-top: 0; }
