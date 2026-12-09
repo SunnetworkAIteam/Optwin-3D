@@ -1,0 +1,527 @@
+{
+ "_about": "Motherboard / server board part types: TYPICAL sizes (mm), heat and rules, for planning. Verify with datasheets. heat_w = typical heat used in the estimate; heat_range = typical low-high; c_per_w = temperature rise per watt at the part (low when it has a heatsink/cooler); spread_mm = how far its heat spreads; pins = typical pin / solder-joint count; mount = how it is attached; ref_len_mm = a standard length used to work out the photo's scale (mm per pixel).",
+ "types": {
+  "cpu socket": {
+   "w": 75,
+   "d": 70,
+   "h": 8,
+   "heat_w": 65,
+   "heat_range": [
+    35,
+    250
+   ],
+   "onboard": false,
+   "c_per_w": 0.3,
+   "spread_mm": 14,
+   "clearance_mm": 3,
+   "edge": false,
+   "near": [
+    "vrm heatsink",
+    "ram slot"
+   ],
+   "avoid_near": [],
+   "role": "processor socket (heat depends on the installed CPU and its cooler)",
+   "pins": 1700,
+   "mount": "socket (LGA/PGA, soldered to the board)",
+   "core": true,
+   "rep": "CPU: yes. Socket: no",
+   "why": "The socket is soldered, but the CPU can be swapped if the socket type matches (AM5, LGA1700, LGA4677...), the BIOS supports it, and the VRM and cooler handle its TDP."
+  },
+  "ram slot": {
+   "w": 145,
+   "d": 7.5,
+   "h": 11,
+   "heat_w": 3,
+   "heat_range": [
+    2,
+    5
+   ],
+   "onboard": false,
+   "c_per_w": 4,
+   "spread_mm": 10,
+   "clearance_mm": 1,
+   "edge": false,
+   "near": [
+    "cpu socket"
+   ],
+   "avoid_near": [],
+   "role": "DIMM memory slot",
+   "pins": 288,
+   "mount": "through-hole / press-fit",
+   "core": true,
+   "ref_len_mm": 145,
+   "rep": "Yes (socketed)",
+   "why": "DDR4 and DDR5 are not interchangeable. Match DDR generation, speed and capacity per slot; check the memory support list."
+  },
+  "pcie x16 slot": {
+   "w": 89,
+   "d": 7.5,
+   "h": 11,
+   "heat_w": 0,
+   "heat_range": [
+    10,
+    75
+   ],
+   "onboard": false,
+   "c_per_w": 1,
+   "spread_mm": 10,
+   "clearance_mm": 1,
+   "edge": false,
+   "near": [
+    "cpu socket"
+   ],
+   "avoid_near": [],
+   "role": "PCIe x16 card slot (up to 75 W to the card)",
+   "pins": 164,
+   "mount": "through-hole",
+   "core": true,
+   "ref_len_mm": 89,
+   "rep": "Cards: yes. Slot: no",
+   "why": "Any PCIe generation works (backward compatible). Check card length and thickness, PSU power cables and airflow."
+  },
+  "pcie x1 slot": {
+   "w": 25,
+   "d": 7.5,
+   "h": 11,
+   "heat_w": 0,
+   "heat_range": [
+    1,
+    25
+   ],
+   "onboard": false,
+   "c_per_w": 1,
+   "spread_mm": 8,
+   "clearance_mm": 1,
+   "edge": false,
+   "near": [],
+   "avoid_near": [],
+   "role": "PCIe x1/x4 slot",
+   "pins": 36,
+   "mount": "through-hole",
+   "ref_len_mm": 25,
+   "rep": "Cards: yes. Slot: no",
+   "why": "Check physical slot size and lanes. Small slots supply up to about 25 W."
+  },
+  "pci slot": {
+   "w": 85,
+   "d": 8,
+   "h": 11,
+   "heat_w": 0,
+   "heat_range": [
+    1,
+    25
+   ],
+   "onboard": false,
+   "c_per_w": 1,
+   "spread_mm": 8,
+   "clearance_mm": 1,
+   "edge": false,
+   "near": [],
+   "avoid_near": [],
+   "role": "legacy PCI slot",
+   "pins": 120,
+   "mount": "through-hole",
+   "rep": "Cards: yes. Slot: no",
+   "why": "Legacy 32-bit PCI. Cards are hard to find, and voltage (3.3 V / 5 V) must match."
+  },
+  "m.2 slot": {
+   "w": 22,
+   "d": 80,
+   "h": 4,
+   "heat_w": 5,
+   "heat_range": [
+    3,
+    8
+   ],
+   "onboard": false,
+   "c_per_w": 4,
+   "spread_mm": 8,
+   "clearance_mm": 1,
+   "edge": false,
+   "near": [
+    "cpu socket"
+   ],
+   "avoid_near": [],
+   "role": "M.2 SSD slot (2280 = 22 x 80 mm)",
+   "pins": 75,
+   "mount": "SMD connector + standoff",
+   "core": true,
+   "rep": "Drive: yes. Slot: no",
+   "why": "Check key (M vs B), length (2242/2260/2280), PCIe vs SATA, and heatsink clearance. Fast NVMe drives run hot."
+  },
+  "sata ports": {
+   "w": 15,
+   "d": 11,
+   "h": 9,
+   "heat_w": 0,
+   "heat_range": [
+    2,
+    6
+   ],
+   "onboard": false,
+   "c_per_w": 3,
+   "spread_mm": 8,
+   "clearance_mm": 1,
+   "edge": true,
+   "near": [],
+   "avoid_near": [],
+   "role": "SATA drive ports",
+   "pins": 7,
+   "mount": "through-hole",
+   "rep": "Drives: yes. Ports: no",
+   "why": "SATA is backward compatible. Heat comes from the connected drive (about 2-6 W)."
+  },
+  "24-pin atx power connector": {
+   "w": 52,
+   "d": 15,
+   "h": 12,
+   "heat_w": 0,
+   "onboard": false,
+   "c_per_w": 3,
+   "spread_mm": 8,
+   "clearance_mm": 1.5,
+   "edge": true,
+   "near": [],
+   "avoid_near": [],
+   "role": "main power input from the PSU",
+   "pins": 24,
+   "mount": "through-hole",
+   "core": true,
+   "ref_len_mm": 52,
+   "rep": "Cable: yes. Connector: no",
+   "why": "Soldered; you swap the PSU cable. The PSU needs a 24-pin (20+4) lead."
+  },
+  "cpu power connector": {
+   "w": 18.5,
+   "d": 15,
+   "h": 12,
+   "heat_w": 0,
+   "onboard": false,
+   "c_per_w": 3,
+   "spread_mm": 8,
+   "clearance_mm": 1.5,
+   "edge": true,
+   "near": [
+    "vrm heatsink"
+   ],
+   "avoid_near": [],
+   "role": "12 V EPS feed for the CPU VRM",
+   "pins": 8,
+   "mount": "through-hole",
+   "core": true,
+   "rep": "Cable: yes. Connector: no",
+   "why": "Soldered; the PSU needs a matching 4/8-pin EPS lead. High-TDP CPUs need 8-pin (or 8+4)."
+  },
+  "fan header": {
+   "w": 10,
+   "d": 5,
+   "h": 9,
+   "heat_w": 0,
+   "heat_range": [
+    3,
+    12
+   ],
+   "onboard": false,
+   "c_per_w": 3,
+   "spread_mm": 5,
+   "clearance_mm": 0.5,
+   "edge": false,
+   "near": [],
+   "avoid_near": [],
+   "role": "fan / pump header",
+   "pins": 4,
+   "mount": "through-hole",
+   "rep": "Fan: yes. Header: no",
+   "why": "A new fan must match 3-pin (DC) or 4-pin (PWM) and the header's current limit (about 1 A / 12 W)."
+  },
+  "usb header": {
+   "w": 22,
+   "d": 9,
+   "h": 9,
+   "heat_w": 0,
+   "heat_range": [
+    2.5,
+    4.5
+   ],
+   "onboard": false,
+   "c_per_w": 3,
+   "spread_mm": 5,
+   "clearance_mm": 0.5,
+   "edge": false,
+   "near": [],
+   "avoid_near": [],
+   "role": "internal USB header (front-panel ports)",
+   "pins": 19,
+   "mount": "through-hole",
+   "rep": "Cable/device: yes",
+   "why": "Match USB 2 (9-pin) vs USB 3 (19/20-pin) header type."
+  },
+  "front panel header": {
+   "w": 13,
+   "d": 5,
+   "h": 9,
+   "heat_w": 0,
+   "onboard": false,
+   "c_per_w": 3,
+   "spread_mm": 5,
+   "clearance_mm": 0.5,
+   "edge": true,
+   "near": [],
+   "avoid_near": [],
+   "role": "case buttons and LEDs header",
+   "pins": 9,
+   "mount": "through-hole",
+   "rep": "Cable: yes",
+   "why": "Plug-in header for case buttons and LEDs."
+  },
+  "pin header": {
+   "w": 13,
+   "d": 5,
+   "h": 9,
+   "heat_w": 0,
+   "onboard": false,
+   "c_per_w": 3,
+   "spread_mm": 5,
+   "clearance_mm": 0.5,
+   "edge": false,
+   "near": [],
+   "avoid_near": [],
+   "role": "pin header (audio, TPM, RGB, COM...)",
+   "pins": 10,
+   "mount": "through-hole",
+   "rep": "Cable: usually yes",
+   "why": "Plug-in header. Match pin count and pitch."
+  },
+  "cmos battery": {
+   "w": 20,
+   "d": 20,
+   "h": 5,
+   "heat_w": 0,
+   "onboard": false,
+   "c_per_w": 3,
+   "spread_mm": 5,
+   "clearance_mm": 1,
+   "edge": false,
+   "near": [],
+   "avoid_near": [
+    "vrm heatsink"
+   ],
+   "role": "CR2032 coin cell (BIOS settings and clock)",
+   "pins": 2,
+   "mount": "holder (through-hole/SMD)",
+   "ref_len_mm": 20,
+   "shape": "cyl",
+   "rep": "Yes, easy",
+   "why": "Standard CR2032 3 V coin cell. Swapping it may reset BIOS settings and the clock."
+  },
+  "chipset heatsink": {
+   "w": 40,
+   "d": 40,
+   "h": 12,
+   "heat_w": 8,
+   "heat_range": [
+    5,
+    15
+   ],
+   "onboard": true,
+   "c_per_w": 3,
+   "spread_mm": 12,
+   "clearance_mm": 2,
+   "edge": false,
+   "near": [],
+   "avoid_near": [],
+   "role": "chipset (PCH) under a heatsink",
+   "pins": 1000,
+   "mount": "BGA under heatsink",
+   "core": true,
+   "rep": "Heatsink: yes. Chipset: no",
+   "why": "The chipset is soldered (BGA). The heatsink can be swapped if mounting and thermal pad match."
+  },
+  "vrm heatsink": {
+   "w": 60,
+   "d": 20,
+   "h": 25,
+   "heat_w": 8,
+   "heat_range": [
+    5,
+    25
+   ],
+   "onboard": true,
+   "c_per_w": 2.0,
+   "spread_mm": 12,
+   "clearance_mm": 2,
+   "edge": false,
+   "near": [
+    "cpu socket"
+   ],
+   "avoid_near": [
+    "cmos battery"
+   ],
+   "role": "heatsink over the CPU voltage regulator (VRM)",
+   "pins": 0,
+   "mount": "screws / push pins",
+   "core": true,
+   "rep": "Heatsink: yes, with care",
+   "why": "VRM parts are soldered. A replacement heatsink must match mounting holes, pad thickness and height (clearance with the CPU cooler). VRM heat is about 5-10% of CPU power."
+  },
+  "choke": {
+   "w": 10,
+   "d": 10,
+   "h": 8,
+   "heat_w": 0.5,
+   "heat_range": [
+    0.2,
+    1
+   ],
+   "onboard": true,
+   "c_per_w": 6,
+   "spread_mm": 8,
+   "clearance_mm": 0.5,
+   "edge": false,
+   "near": [
+    "mosfet"
+   ],
+   "avoid_near": [
+    "crystal"
+   ],
+   "role": "VRM inductor / choke",
+   "pins": 2,
+   "mount": "SMD",
+   "rep": "Hard (soldered)",
+   "why": "Needs soldering. Match inductance, saturation current and size."
+  },
+  "audio chip": {
+   "w": 7,
+   "d": 7,
+   "h": 1,
+   "heat_w": 0.7,
+   "heat_range": [
+    0.5,
+    1
+   ],
+   "onboard": true,
+   "c_per_w": 12,
+   "spread_mm": 6,
+   "clearance_mm": 0.5,
+   "edge": false,
+   "near": [],
+   "avoid_near": [
+    "vrm heatsink"
+   ],
+   "role": "audio codec",
+   "pins": 48,
+   "mount": "SMD",
+   "rep": "No (soldered)",
+   "why": "Soldered codec chip."
+  },
+  "bios chip": {
+   "w": 6,
+   "d": 5,
+   "h": 1.5,
+   "heat_w": 0.2,
+   "heat_range": [
+    0.1,
+    0.5
+   ],
+   "onboard": true,
+   "c_per_w": 12,
+   "spread_mm": 5,
+   "clearance_mm": 0.5,
+   "edge": false,
+   "near": [],
+   "avoid_near": [],
+   "role": "BIOS / UEFI flash",
+   "pins": 8,
+   "mount": "SMD or socketed",
+   "rep": "Hard (needs programmer)",
+   "why": "Usually soldered. Replacing needs a flash programmer. A socketed dual-BIOS chip can be swapped."
+  },
+  "lan chip": {
+   "w": 8,
+   "d": 8,
+   "h": 1,
+   "heat_w": 2,
+   "heat_range": [
+    1,
+    3
+   ],
+   "onboard": true,
+   "c_per_w": 10,
+   "spread_mm": 8,
+   "clearance_mm": 0.5,
+   "edge": false,
+   "near": [
+    "i/o ports"
+   ],
+   "avoid_near": [],
+   "role": "Ethernet controller",
+   "pins": 48,
+   "mount": "SMD",
+   "rep": "No (soldered)",
+   "why": "Soldered controller."
+  },
+  "super io chip": {
+   "w": 14,
+   "d": 14,
+   "h": 1.5,
+   "heat_w": 0.5,
+   "heat_range": [
+    0.3,
+    1
+   ],
+   "onboard": true,
+   "c_per_w": 8,
+   "spread_mm": 8,
+   "clearance_mm": 0.5,
+   "edge": false,
+   "near": [],
+   "avoid_near": [],
+   "role": "Super I/O / embedded controller (fans, sensors, legacy I/O)",
+   "pins": 128,
+   "mount": "SMD",
+   "rep": "No (soldered)",
+   "why": "Soldered chip; exact part number needed."
+  },
+  "i/o ports": {
+   "w": 150,
+   "d": 22,
+   "h": 35,
+   "heat_w": 1.5,
+   "heat_range": [
+    1,
+    2
+   ],
+   "onboard": false,
+   "c_per_w": 3,
+   "spread_mm": 10,
+   "clearance_mm": 2,
+   "edge": true,
+   "near": [],
+   "avoid_near": [],
+   "role": "rear I/O ports block",
+   "pins": 200,
+   "mount": "through-hole",
+   "core": true,
+   "rep": "Shield: sometimes",
+   "why": "Ports are soldered. The I/O shield is separate and must match the port layout."
+  },
+  "jumper": {
+   "w": 5,
+   "d": 2.5,
+   "h": 6,
+   "heat_w": 0,
+   "onboard": false,
+   "c_per_w": 3,
+   "spread_mm": 3,
+   "clearance_mm": 0.3,
+   "edge": false,
+   "near": [],
+   "avoid_near": [],
+   "role": "pin jumper",
+   "pins": 3,
+   "mount": "through-hole",
+   "rep": "Yes",
+   "why": "Simple pin jumpers."
+  }
+ }
+}

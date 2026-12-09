@@ -1,0 +1,14 @@
+services:
+  optwin:
+    build: .
+    env_file: .env
+    environment:
+      HOST: 0.0.0.0
+      COOKIE_SECURE: "0" # set to 1 behind HTTPS
+    ports:
+      - "8000:8000"
+    volumes:
+      - optiqa-data:/data # boards, parts, chats, edits and backups survive restarts and updates
+    restart: unless-stopped # comes back after a crash or a server reboot; interrupted analyses are re-queued
+volumes:
+  optiqa-data:

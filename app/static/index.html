@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Optwin</title>
+    <link rel="icon" href="/static/img/favicon.png" />
+    <link rel="stylesheet" href="/static/style.css" />
+    <script type="importmap">
+      { "imports": { "three": "/static/vendor/three/three.module.js", "three/addons/": "/static/vendor/three/addons/" } }
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <div id="shell">
+      <!-- top bar: brand, one tab per page, the board switcher on board pages, admin and settings -->
+      <header id="top">
+        <a class="brand" href="#/welcome" id="home" title="About Optwin"
+          ><img id="logo" src="/api/logo" alt="" /><b id="brand">Opt<span class="q">win</span></b></a
+        >
+        <nav id="rail" aria-label="Pages">
+          <a href="#/boards" data-page="home"
+            ><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" /></svg>Workspace</a
+          >
+          <a href="#/twin" data-page="twin" data-needs-board
+            ><svg viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5zM3 8v8l9 5 9-5V8M12 13v8" /></svg>Twin</a
+          >
+          <a href="#/bom" data-page="bom" data-needs-board
+            ><svg viewBox="0 0 24 24"><path d="M5 5h14M5 10h14M5 15h14M5 20h9" /></svg>BOM</a
+          >
+          <a href="#/compare" data-page="compare"
+            ><svg viewBox="0 0 24 24"><path d="M4 5h6v14H4zM14 5h6v14h-6zM10 12h4" /></svg>Compare</a
+          >
+          <a href="#/metrics" data-page="metrics"
+            ><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>Metrics</a
+          >
+        </nav>
+        <div class="crumbs hidden" id="crumbs"><span id="tagline">From photo to digital twin</span></div>
+        <div class="spacer"></div>
+        <label class="board-switch" id="board-switch" title="Open another PCB"
+          ><span class="sr">PCB</span
+          ><select id="board-select">
+            <option value="">Choose a PCB</option>
+          </select></label
+        >
+        <a class="icon-btn top-ic" href="#/admin" data-page="admin" data-role="admin" title="Admin: backups and audit log"
+          ><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3z" /></svg><span class="sr">Admin</span></a
+        >
+        <button class="icon-btn top-ic" id="settings-btn" title="Settings">
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="3" />
+            <path
+              d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"
+            /></svg
+          ><span class="sr">Settings</span>
+        </button>
+      </header>
+
+      <div id="frame">
+        <main id="content" tabindex="-1">
+          <!-- ===== Product page (from the logo): what Optwin is, in one screen with a live 3D twin ===== -->
+          <section class="page" id="page-splash" data-page="splash">
+            <div class="hz" id="hz">
+              <div class="hz-canvas" id="hz-canvas" aria-hidden="true"></div>
+              <div class="hz-tags" aria-hidden="true">
+                <span class="hz-tag" data-at="twin"><b>Digital twin</b>Every part as a live 3D copy</span>
+                <span class="hz-tag" data-at="heat"><b>Heat and layout</b>Hot spots and free space, mapped</span>
+                <span class="hz-tag" data-at="walk"><b>Walkthrough</b>Explore, analyze and compare</span>
+              </div>
+              <div class="hz-copy">
+                <h1><span class="nw">Turn any hardware into</span><br />a 3D model <em>you can explore.</em></h1>
+                <p class="hz-lede">See every part up close, catch heat and layout issues early, and ship better designs with confidence. Shown here on a PCB.</p>
+                <div class="hz-cta">
+                  <a class="btn primary lg" href="#/boards"
+                    >Get started<svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></svg
+                  ></a>
+                </div>
+                <ul class="hz-gain">
+                  <li>
+                    <i><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg></i>
+                    <div><b>R&amp;D velocity</b><span>Test ideas on the twin, not the bench.</span></div>
+                  </li>
+                  <li>
+                    <i><svg viewBox="0 0 24 24"><path d="M4 17l5-5 4 3 7-8M14 7h6v6" /></svg></i>
+                    <div><b>Clear ROI</b><span>Slash NRE and take a faster path to production.</span></div>
+                  </li>
+                </ul>
+              </div>
+              <ul class="hz-cards" aria-label="How it works">
+                <li data-show="extract">
+                  <i
+                    ><svg viewBox="0 0 24 24">
+                      <path d="M12 3 3 8l9 5 9-5-9-5z" />
+                      <path d="m3 12.5 9 5 9-5M3 17l9 5 9-5" /></svg
+                  ></i>
+                  <div><b>Extract</b><span>Every part, pulled from any image or scan.</span></div>
+                </li>
+                <li data-show="understand">
+                  <i
+                    ><svg viewBox="0 0 24 24">
+                      <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z" /></svg
+                  ></i>
+                  <div><b>Identify</b><span>What each part is and the role it plays.</span></div>
+                </li>
+                <li data-show="analyze">
+                  <i
+                    ><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4" /></svg
+                  ></i>
+                  <div><b>Analyze</b><span>Heat, height and how the layout holds up.</span></div>
+                </li>
+                <li data-show="suggest">
+                  <i
+                    ><svg viewBox="0 0 24 24">
+                      <path d="m12 3 1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8z" />
+                      <path d="m19 15 .8 2.2 2.2.8-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" /></svg
+                  ></i>
+                  <div><b>Optimize</b><span>Try a change and find the best fit.</span></div>
+                </li>
+              </ul>
+            </div>
+          </section>
+
+          <!-- ===== Boards ===== -->
+          <section class="page" id="page-home" data-page="home">
+            <div class="bp" id="home-main">
+              <!-- start: add a board, other ways to start, this month, your boards, activity and what needs attention -->
+              <div class="bp-start" id="start">
+                <header class="bp-head">
+                  <div>
+                    <h1>Workspace</h1>
+                    <p>Upload a PCB to explore every part, its layout and its details.</p>
+                  </div>
+                  <label class="bp-search"
+                    ><svg viewBox="0 0 24 24">
+                      <circle cx="11" cy="11" r="7" />
+                      <path d="M20 20l-3.5-3.5" /></svg
+                    ><input id="b-search" type="search" placeholder="Search PCBs and parts" aria-label="Search PCBs and parts"
+                  /></label>
+                </header>
+
+                <div class="bp-hero">
+                  <div class="vf" id="vf">
+                    <div class="vf-rule-t" id="vf-rule-t" aria-hidden="true"></div>
+                    <div class="vf-rule-l" id="vf-rule-l" aria-hidden="true"></div>
+                    <span class="vf-cr tl"></span><span class="vf-cr tr"></span><span class="vf-cr bl"></span><span class="vf-cr br"></span>
+                    <div class="vf-c">
+                      <div class="vf-ic">
+                        <svg viewBox="0 0 24 24"><path d="M12 16V4M6 10l6-6 6 6M4 20h16" /></svg>
+                      </div>
+                      <h2>Drop a board photo to extract it</h2>
+                      <p>Every part extracted into a 3D twin.</p>
+                      <div class="vf-row">
+                        <button class="btn vf-btn" type="button" data-pick="#up-photo">Browse photos</button><span class="vf-chip">JPG or PNG</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <aside class="bp-side">
+                    <h3>Other ways to start</h3>
+                    <button class="way" type="button" data-pick="#up-model">
+                      <span class="way-ic"
+                        ><svg viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5zM3 8v8l9 5 9-5V8M12 13v8" /></svg></span
+                      ><span><b>3D model or scan</b><small>STEP, GLB, STL, PLY or E57</small></span
+                      ><svg class="go" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg>
+                    </button>
+                    <button class="way" type="button" data-pick="#up-part">
+                      <span class="way-ic"
+                        ><svg viewBox="0 0 24 24">
+                          <rect x="6" y="6" width="12" height="12" rx="2" />
+                          <path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3" /></svg></span
+                      ><span><b>Fit a single part</b><small>See where a new part can go</small></span
+                      ><svg class="go" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg>
+                    </button>
+                    <button class="way" type="button" id="w-demo" style="display: none">
+                      <span class="way-ic"
+                        ><svg viewBox="0 0 24 24">
+                          <circle cx="12" cy="12" r="9" />
+                          <path d="M10 8.5l5 3.5-5 3.5z" /></svg></span
+                      ><span><b>Try the demo PCB</b><small>A sample ATX motherboard, no AI cost</small></span
+                      ><svg class="go" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg>
+                    </button>
+                    <div class="bp-month">
+                      <div class="bp-month-h"><b>This month</b><span id="m-label"></span></div>
+                      <div class="bp-stats">
+                        <div><b id="m-boards">0</b><span>PCBs</span></div>
+                        <div><b id="m-parts">0</b><span>parts measured</span></div>
+                        <div><b id="m-cov">–</b><span>avg. coverage</span></div>
+                        <div><b id="m-cost">$0</b><span>AI spend</span></div>
+                      </div>
+                    </div>
+                  </aside>
+                </div>
+
+                <!-- the file inputs and the AI model for photos (used by the buttons above) -->
+                <div class="hidden" id="upload-menu" aria-hidden="true">
+                  <select id="up-model-choice"></select>
+                  <input type="file" id="up-photo" accept=".jpg,.jpeg,.png,.webp,.bmp,.tif,.tiff" />
+                  <input type="file" id="up-model" accept=".glb,.gltf,.obj,.stl,.ply,.off,.3mf,.step,.stp,.iges,.igs,.e57,.las,.laz,.xyz,.csv,.json,.pts" />
+                  <input type="file" id="up-part" accept=".glb,.gltf,.obj,.stl,.ply,.step,.stp" />
+                  <span id="h-model"></span>
+                </div>
+
+                <!-- your PCBs, their history and what needs attention: one card, three tabs -->
+                <section class="ws-card">
+                  <div class="ws-head">
+                    <div class="ws-tabs" id="ws-tabs" role="tablist">
+                      <button data-t="pcbs" class="on" role="tab">PCBs<em id="n-all">0</em></button><button data-t="history" role="tab">History</button
+                      ><button data-t="attention" role="tab">Needs attention<em class="w hidden" id="b-att-n">0</em></button>
+                    </div>
+                    <div class="ws-tools" id="ws-tools-pcbs">
+                      <div class="pills" id="b-tabs">
+                        <button data-f="all" class="on">All</button><button data-f="ready">Ready<em id="n-ready">0</em></button
+                        ><button data-f="busy">Measuring<em id="n-busy">0</em></button><button data-f="comments">With comments<em id="n-comments">0</em></button
+                        ><button data-f="parts">Single parts<em id="n-parts">0</em></button>
+                      </div>
+                      <span class="ws-sep"></span>
+                      <div class="pills" id="b-view"><button data-v="list" class="on">List</button><button data-v="grid">Grid</button></div>
+                    </div>
+                    <div class="ws-tools hidden" id="ws-tools-history">
+                      <div class="pills" id="h-filter">
+                        <button data-k="all" class="on">All</button><button data-k="pcbs">PCBs</button><button data-k="versions">Versions</button
+                        ><button data-k="comments">Comments</button><button data-k="prices">Prices</button><button data-k="inspections">Inspections</button>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="ws-pane" id="ws-pcbs"><div id="boards"></div></div>
+                  <div class="ws-pane hidden" id="ws-history"><div class="ws-hist" id="b-activity"></div></div>
+                  <div class="ws-pane hidden" id="ws-attention"><ul class="bp-todo ws-todo" id="b-attention"></ul></div>
+                </section>
+              </div>
+
+              <!-- scan: what happens right after a board is added -->
+              <div class="scan hidden" id="scan" aria-live="polite">
+                <div class="scan-head">
+                  <span>New PCB: <b id="scan-name"></b></span><span class="chip warn" id="scan-state">Measuring</span> <span class="spacer"></span
+                  ><button class="btn sm" id="scan-hide">Keep working</button>
+                </div>
+                <div class="scan-body">
+                  <div class="scan-bed">
+                    <div class="scan-photo" id="scan-photo"><img id="scan-img" alt="" /><i class="scan-shade"></i><i class="scan-laser"></i></div>
+                    <div class="scan-count" id="scan-count"></div>
+                  </div>
+                  <div class="scan-log">
+                    <h3>Measuring your board</h3>
+                    <p class="note" id="scan-note">This takes 1 to 3 minutes for a photo. You can keep working; it opens when it is ready.</p>
+                    <ol class="scan-steps" id="scan-steps"></ol>
+                  </div>
+                </div>
+              </div>
+
+              <div class="drop-veil hidden" id="drop-veil">
+                <div><b>Drop to add this board</b><span>A photo, 3D model or scan</span></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ===== Twin ===== -->
+          <section class="page" id="page-twin" data-page="twin">
+            <div class="twin">
+              <div class="stage-wrap">
+                <nav id="ctabs" class="ctabs" aria-label="PCB views">
+                  <button data-c="3d" class="on">Twin</button><button data-c="photo" disabled>Photo &amp; edit</button>
+                  <div class="right" id="board-title"></div>
+                </nav>
+                <div class="stage" id="stage">
+                  <div id="v3d" class="viewer"></div>
+                  <div class="hud hud-tl" id="tb3d">
+                    <div class="seg" id="views" role="group" aria-label="Camera">
+                      <button data-v="iso" class="on">3D</button><button data-v="top">Top</button><button data-v="front">Front</button
+                      ><button data-v="left">Side</button><button data-v="bottom">Bottom</button>
+                    </div>
+                    <div class="seg" role="group" aria-label="Show">
+                      <button id="t-labels" class="on" title="Part numbers">Numbers</button><button id="t-types" title="Color parts by type">Types</button
+                      ><button id="t-free" title="Free spots">Free spots</button>
+                    </div>
+                  </div>
+                  <div class="hud hud-tr">
+                    <label class="swatch" title="Board color"><input type="color" id="colour" value="#1d6b38" /></label>
+                    <button class="icon-btn" id="t-reset" title="Original colours">↺</button>
+                    <button class="icon-btn" id="t-spin" title="Rotate">⟳</button>
+                    <button class="icon-btn" id="t-shot" title="Save a picture">⤓</button>
+                  </div>
+                  <!-- layers: the data projected onto the twin -->
+                  <div class="hud hud-bl layer-dock" id="layer-dock">
+                    <div class="seg layers" id="layers" role="group" aria-label="Layer">
+                      <button data-layer="" class="on">Plain</button><button data-layer="heat">Heat</button><button data-layer="height">Height</button
+                      ><button data-layer="free">Free space</button><button data-layer="noise">Sound</button><button data-layer="health">Health</button>
+                    </div>
+                    <div class="legend hidden" id="legend"></div>
+                  </div>
+                  <!-- modes: how you move through the twin -->
+                  <div class="hud hud-br modes" id="modes" role="group" aria-label="Mode">
+                    <button data-mode="orbit" class="on" title="Rotate and zoom">Orbit</button>
+                    <button data-mode="walk" title="Walk the board: arrow keys or WASD, click a part to open it">Walk</button>
+                    <button data-mode="tour" title="A guided tour of the main parts">Tour</button>
+                    <button data-mode="explode" title="Lift parts to see what is underneath">Exploded</button>
+                    <button data-mode="whatif" title="Drag a part to test a new place">What-if</button>
+                  </div>
+                  <div class="mode-card hidden" id="mode-card" role="status" aria-live="polite"></div>
+                  <div class="hover-tip hidden" id="hover-tip"></div>
+                  <div id="photo-tab" class="hidden">
+                    <div id="photo-bar">
+                      <span>Click a box to edit it, drag on empty space to add a part, drag a box to move it</span>
+                      <span class="spacer"></span>
+                      <label
+                        >Show
+                        <select id="ph-filter">
+                          <option value="all">all parts</option>
+                          <option value="low">low confidence</option>
+                          <option value="unk">unidentified</option>
+                        </select></label
+                      >
+                      <label
+                        >Board <input type="number" id="ph-w" step="0.1" aria-label="Board width mm" /> ×
+                        <input type="number" id="ph-l" step="0.1" aria-label="Board length mm" /> mm</label
+                      >
+                      <span id="ph-scale"></span>
+                      <span id="ph-pending"></span>
+                      <button class="btn sm" id="ph-undo">Undo</button
+                      ><button class="btn sm" id="ph-truth" title="Use these checked parts to score every AI run">Save as answer key</button
+                      ><button class="btn sm primary" id="ph-save">Save and rebuild</button>
+                    </div>
+                    <div id="photo-wrap">
+                      <canvas id="photo-canvas"></canvas>
+                      <div id="photo-edit" class="hidden"></div>
+                    </div>
+                  </div>
+                  <div class="busy hidden" id="busy"></div>
+                </div>
+                <!-- part inspector: the selected part in full, while the board stays on screen -->
+                <aside id="detail" aria-label="Selected part">
+                  <div class="tour-strip hidden" id="tour-strip"></div>
+                  <div class="head">
+                    <div id="d-title"><h3>Part</h3></div>
+                    <div class="head-acts">
+                      <button class="icon-btn" id="d-prev" title="Previous part">‹</button>
+                      <button class="icon-btn" id="d-next" title="Next part">›</button>
+                      <button class="icon-btn" id="d-full" title="Open the full part page">⤢</button>
+                      <button class="icon-btn" id="d-close" title="Close">✕</button>
+                    </div>
+                  </div>
+                  <div class="visual">
+                    <div class="vis-3d">
+                      <span class="vis-tag">3D model</span>
+                      <div id="mini"></div>
+                    </div>
+                    <figure id="d-photo" class="hidden">
+                      <span class="vis-tag" id="d-photo-tag">Enhanced photo</span>
+                      <button class="vis-swap" id="d-photo-swap" type="button">Show original</button>
+                      <img alt="Close-up of the part from the board photo" />
+                      <figcaption></figcaption>
+                    </figure>
+                  </div>
+                  <div class="stats" id="d-stats"></div>
+                  <nav class="itabs" id="d-tabs">
+                    <button data-i="overview" class="on">Overview</button><button data-i="physics">Heat and health</button><button data-i="fit">Fit</button
+                    ><button data-i="alts">Alternatives</button><button data-i="bom">BOM</button><button data-i="comments">Comments</button
+                    ><button data-i="actions">Actions</button>
+                  </nav>
+                  <div class="body" id="d-body"></div>
+                  <form class="d-ask" id="d-ask">
+                    <input id="d-q" placeholder="Ask about this part" aria-label="Ask about this part" /><button class="btn primary sm">Ask</button>
+                  </form>
+                </aside>
+                <canvas id="minimap" class="minimap hidden" width="440" height="320" title="Click to walk there"></canvas>
+              </div>
+
+              <!-- right: collapsible tool panel -->
+              <aside id="right" aria-label="Tools">
+                <button class="collapse" id="right-toggle" title="Hide the panel" aria-expanded="true">›</button>
+                <nav id="rtabs">
+                  <button data-t="chat" class="on">Assistant</button><button data-t="bom">Parts</button><button data-t="alts">Alternatives</button
+                  ><button data-t="valid">Quality</button><button data-t="lib">Library</button><button data-t="comments">Comments</button>
+                </nav>
+                <div class="tab on" id="tab-chat">
+                  <div class="chat-head">
+                    <select id="chat-pick" aria-label="Saved chats"></select>
+                    <button class="btn sm" id="new-chat">New chat</button>
+                  </div>
+                  <div id="msgs" aria-live="polite"></div>
+                  <div id="context-chip" class="context-chip hidden"></div>
+                  <div id="chips"></div>
+                  <form id="ask">
+                    <textarea id="q" rows="2" placeholder="Ask about this PCB" aria-label="Question"></textarea><button class="btn primary">Send</button>
+                  </form>
+                </div>
+                <div class="tab" id="tab-comments">
+                  <div class="scroll">
+                    <div class="seg cmt-filter" id="cmt-filter" role="group" aria-label="Show comments">
+                      <button data-f="open" class="on">Open</button><button data-f="resolved">Resolved</button><button data-f="mine">Mine</button
+                      ><button data-f="all">All</button>
+                    </div>
+                    <p class="note">Click a part on the board, open its Comments tab and save a note. Click a comment here to fly to its part.</p>
+                    <div id="cmt-list"></div>
+                  </div>
+                </div>
+                <div class="tab" id="tab-bom">
+                  <div class="scroll">
+                    <div class="row">
+                      <input id="bom-filter" placeholder="Filter by type, ref or name" aria-label="Filter parts" /><a id="bom-csv" class="btn sm" href="#"
+                        >Full BOM page</a
+                      >
+                    </div>
+                    <div id="bom-group"></div>
+                    <div id="bom-table"></div>
+                  </div>
+                </div>
+                <div class="tab" id="tab-alts">
+                  <div class="scroll">
+                    <div id="alt-part">
+                      <p class="note">
+                        Select a part, then choose <b>Alternatives</b> to see other parts that do the same job: space saved, height, heat and fit.
+                      </p>
+                    </div>
+                    <h4 class="sec">Alternatives catalogue <button class="btn sm" id="sku-add">Add</button></h4>
+                    <div class="row"><input id="sku-filter" placeholder="Filter the catalogue" aria-label="Filter the catalogue" /></div>
+                    <div id="sku-table"></div>
+                    <p class="note">Typical values from public specs. Edit any cell; your edits are used in every check.</p>
+                  </div>
+                </div>
+                <div class="tab" id="tab-valid"><div class="scroll" id="valid"></div></div>
+                <div class="tab" id="tab-lib">
+                  <div class="scroll">
+                    <div class="row">
+                      <input id="lib-filter" placeholder="Filter part types" aria-label="Filter part types" /><button class="btn sm" id="lib-add">
+                        Add type
+                      </button>
+                    </div>
+                    <div id="lib-table"></div>
+                    <p class="note">
+                      Every calculation uses these numbers: footprint, height, typical heat, °C per watt, clearance and placement rules. Replace them with your
+                      own datasheet values.
+                    </p>
+                  </div>
+                </div>
+              </aside>
+            </div>
+          </section>
+
+          <!-- ===== Part dashboard ===== -->
+          <section class="page" id="page-part" data-page="part"><div id="part-page"></div></section>
+          <!-- ===== BOM ===== -->
+          <section class="page" id="page-bom" data-page="bom"><div id="bom-page"></div></section>
+          <!-- ===== Compare ===== -->
+          <section class="page" id="page-compare" data-page="compare">
+            <div class="cmp-layout">
+              <div class="cmp-main">
+                <div class="page-head">
+                  <div>
+                    <p class="lede">Spot every difference between two PCBs.</p>
+                  </div>
+                  <div class="seg mode-switch" id="cmp-mode"></div>
+                </div>
+                <div class="cmp-pick" id="cmp-pick"></div>
+                <div class="cmp-views">
+                  <figure>
+                    <div id="cv-a" class="cmp-viewer"></div>
+                    <figcaption id="cv-a-cap"></figcaption>
+                  </figure>
+                  <figure>
+                    <div id="cv-b" class="cmp-viewer"></div>
+                    <figcaption id="cv-b-cap"></figcaption>
+                  </figure>
+                </div>
+                <div class="cmp-key" id="cmp-key"></div>
+                <div id="cmp-out"></div>
+              </div>
+              <aside class="cmp-chat" id="cmp-chat" aria-label="Assistant for this comparison">
+                <div class="cmp-chat-head"><b>Assistant</b><span class="note" id="cmp-chat-ctx"></span></div>
+                <div class="cmp-msgs" id="cmp-msgs"></div>
+                <div class="cmp-chips" id="cmp-chips"></div>
+                <form class="cmp-ask" id="cmp-ask">
+                  <textarea id="cmp-q" rows="2" placeholder="Ask about these two runs" aria-label="Ask about this comparison"></textarea>
+                  <button class="btn primary" aria-label="Send">Ask</button>
+                </form>
+              </aside>
+            </div>
+          </section>
+          <!-- ===== Metrics ===== -->
+          <section class="page" id="page-metrics" data-page="metrics"><div id="metrics-page"></div></section>
+          <!-- ===== Inspect ===== -->
+          <section class="page" id="page-inspect" data-page="inspect"><div id="inspect-page"></div></section>
+          <!-- ===== Admin ===== -->
+          <section class="page" id="page-admin" data-page="admin"><div id="admin-page"></div></section>
+        </main>
+      </div>
+    </div>
+    <div class="boot" id="boot"><span>Loading Optwin</span></div>
+    <script type="module" src="/static/js/main.js"></script>
+  </body>
+</html>

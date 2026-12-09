@@ -1,0 +1,23 @@
+{
+  "_about": "US$ per 1 million tokens. Each model has a list of rates; the first one that matches a call is used. A rate can end on a date ('until', inclusive) or apply only to prompts up to a size ('max_prompt_tokens'). Update this file when providers change prices; no code change is needed.",
+  "_checked": "2026-11-18",
+  "_sources": [
+    "https://platform.claude.com/docs/en/about-claude/pricing",
+    "https://www.buildmvpfast.com/blog/gemini-4-argon-pricing-intro-rates-2026"
+  ],
+  "claude-opus-5-5": [{ "input": 4.0, "output": 20.0 }],
+  "claude-sonnet-5-5": [{ "input": 2.0, "output": 10.0 }],
+  "claude-haiku-5-5": [
+    { "input": 0.1, "output": 0.5, "max_prompt_tokens": 100000 },
+    { "input": 0.5, "output": 2.5 }
+  ],
+  "gemini-4-argon": [
+    { "input": 2.0, "output": 10.0, "until": "2026-11-30" },
+    { "input": 4.0, "output": 20.0 }
+  ],
+  "gemini-3.8-flash": [
+    { "input": 0.75, "output": 3.75, "until": "2026-12-31" },
+    { "input": 1.5, "output": 7.5 }
+  ],
+  "openai/gpt-oss-120b": [{ "input": 0.15, "output": 0.6 }]
+}

@@ -1,0 +1,467 @@
+{
+  "_about": "Typical part sizes (mm), heat (watts), and rules. Rough engineering values for planning, not datasheet values. Replace with real data (e.g. HP part data) when available.",
+  "_fields": "w,d = footprint mm; h = height mm (negative = opening into the surface); heat_w = typical heat; clearance_mm = space to keep around it; edge = must sit at the board/panel edge; near = parts it should sit close to; avoid_near = parts it should keep away from",
+  "types": {
+    "shield can": {
+      "w": 22.0,
+      "d": 22.0,
+      "h": 2.5,
+      "heat_w": 2.5,
+      "clearance_mm": 1.0,
+      "edge": false,
+      "near": [
+        "u.fl connector",
+        "capacitor"
+      ],
+      "avoid_near": [],
+      "role": "radio module under a metal shield (main heat source)",
+      "pins": 0,
+      "mount": "SMD",
+      "rep": "No (soldered module)",
+      "why": "RF shield over the radio module; the module is soldered."
+    },
+    "ic": {
+      "w": 4.0,
+      "d": 4.0,
+      "h": 0.9,
+      "heat_w": 0.5,
+      "clearance_mm": 0.5,
+      "edge": false,
+      "near": [
+        "capacitor"
+      ],
+      "avoid_near": [],
+      "role": "chip (regulator, controller, PMIC)",
+      "pins": 16,
+      "mount": "SMD",
+      "rep": "No (soldered)",
+      "why": "Soldered chip. Replacement needs the exact part number and rework tools."
+    },
+    "inductor": {
+      "w": 5.0,
+      "d": 5.0,
+      "h": 3.0,
+      "heat_w": 0.3,
+      "clearance_mm": 0.5,
+      "edge": false,
+      "near": [
+        "ic"
+      ],
+      "avoid_near": [
+        "u.fl connector",
+        "crystal"
+      ],
+      "role": "power inductor (magnetic noise, keep away from antenna parts)",
+      "pins": 2,
+      "mount": "SMD",
+      "rep": "Hard (soldered)",
+      "why": "Match inductance, saturation current and size."
+    },
+    "capacitor": {
+      "w": 2.0,
+      "d": 1.25,
+      "h": 1.0,
+      "heat_w": 0.0,
+      "clearance_mm": 0.3,
+      "edge": false,
+      "near": [
+        "ic",
+        "shield can"
+      ],
+      "avoid_near": [],
+      "role": "decoupling / bulk capacitor",
+      "pins": 2,
+      "mount": "SMD",
+      "rep": "Hard (soldered)",
+      "why": "Match capacitance, voltage, temperature rating, ESR and size."
+    },
+    "tantalum capacitor": {
+      "w": 7.3,
+      "d": 4.3,
+      "h": 2.8,
+      "heat_w": 0.0,
+      "clearance_mm": 0.5,
+      "edge": false,
+      "near": [
+        "shield can"
+      ],
+      "avoid_near": [
+        "shield can_hot"
+      ],
+      "role": "bulk capacitor (ages faster when hot)",
+      "pins": 2,
+      "mount": "SMD",
+      "rep": "Hard (soldered)",
+      "why": "Match capacitance, voltage and polarity; ages faster when hot."
+    },
+    "resistor": {
+      "w": 1.0,
+      "d": 0.5,
+      "h": 0.4,
+      "heat_w": 0.0,
+      "clearance_mm": 0.3,
+      "edge": false,
+      "near": [],
+      "avoid_near": [],
+      "role": "resistor",
+      "pins": 2,
+      "mount": "SMD",
+      "rep": "Hard (soldered)",
+      "why": "Match resistance, tolerance, power rating and package (0402/0603)."
+    },
+    "led": {
+      "w": 1.6,
+      "d": 0.8,
+      "h": 0.6,
+      "heat_w": 0.02,
+      "clearance_mm": 0.3,
+      "edge": true,
+      "near": [],
+      "avoid_near": [],
+      "role": "status light (should be visible, near an edge)",
+      "pins": 2,
+      "mount": "SMD",
+      "rep": "Hard (soldered)",
+      "why": "Match colour, forward voltage and package."
+    },
+    "u.fl connector": {
+      "w": 2.6,
+      "d": 2.6,
+      "h": 1.25,
+      "heat_w": 0.0,
+      "clearance_mm": 1.0,
+      "edge": false,
+      "near": [
+        "shield can"
+      ],
+      "avoid_near": [
+        "inductor"
+      ],
+      "role": "antenna connector (short path to the radio, away from noisy power parts)",
+      "pins": 3,
+      "mount": "SMD",
+      "rep": "Hard (soldered)",
+      "why": "Antenna connector; cable side is replaceable."
+    },
+    "sim holder": {
+      "w": 15.0,
+      "d": 12.0,
+      "h": 1.6,
+      "heat_w": 0.0,
+      "clearance_mm": 1.0,
+      "edge": true,
+      "near": [
+        "shield can"
+      ],
+      "avoid_near": [],
+      "role": "SIM card holder (card slides in from an edge)",
+      "pins": 8,
+      "mount": "SMD",
+      "rep": "Hard (soldered)",
+      "why": "Card is removable; holder is soldered."
+    },
+    "crystal": {
+      "w": 3.2,
+      "d": 2.5,
+      "h": 0.8,
+      "heat_w": 0.0,
+      "clearance_mm": 0.5,
+      "edge": false,
+      "near": [
+        "ic"
+      ],
+      "avoid_near": [
+        "inductor"
+      ],
+      "role": "clock crystal (sensitive to noise and heat)",
+      "pins": 2,
+      "mount": "SMD",
+      "rep": "Hard (soldered)",
+      "why": "Match frequency, load capacitance and package."
+    },
+    "diode": {
+      "w": 3.0,
+      "d": 2.0,
+      "h": 1.0,
+      "heat_w": 0.1,
+      "clearance_mm": 0.3,
+      "edge": false,
+      "near": [],
+      "avoid_near": [],
+      "role": "protection diode",
+      "pins": 2,
+      "mount": "SMD",
+      "rep": "Hard (soldered)",
+      "why": "Match type (Schottky/TVS), voltage, current and polarity."
+    },
+    "usb-c connector": {
+      "w": 9.0,
+      "d": 7.5,
+      "h": 3.3,
+      "heat_w": 0.05,
+      "clearance_mm": 1.0,
+      "edge": true,
+      "near": [
+        "ic"
+      ],
+      "avoid_near": [],
+      "role": "USB-C port (power/data, must be at an edge)",
+      "pins": 24,
+      "mount": "SMD + through-hole tabs",
+      "rep": "Hard (soldered)",
+      "why": "Mid-mount or top-mount; match footprint."
+    },
+    "heatsink": {
+      "w": 14.0,
+      "d": 14.0,
+      "h": 6.0,
+      "heat_w": 0.0,
+      "clearance_mm": 1.0,
+      "edge": false,
+      "near": [
+        "shield can"
+      ],
+      "avoid_near": [],
+      "role": "passive heatsink",
+      "pins": 0,
+      "mount": "clip / screws / thermal pad",
+      "rep": "Yes",
+      "why": "Match mounting, pad thickness and height."
+    },
+    "mounting hole": {
+      "w": 3.2,
+      "d": 3.2,
+      "h": -1.6,
+      "heat_w": 0.0,
+      "clearance_mm": 1.5,
+      "edge": true,
+      "near": [],
+      "avoid_near": [],
+      "role": "screw hole (keep parts away for the screw head)",
+      "pins": 0,
+      "mount": "-",
+      "rep": "n/a",
+      "why": "Mounting point for standoffs."
+    },
+    "rj45 port": {
+      "w": 16.0,
+      "d": 13.5,
+      "h": -15.0,
+      "heat_w": 0.1,
+      "clearance_mm": 2.0,
+      "edge": true,
+      "near": [],
+      "avoid_near": [],
+      "role": "Ethernet port"
+    },
+    "usb-a port": {
+      "w": 13.0,
+      "d": 5.5,
+      "h": -10.0,
+      "heat_w": 0.05,
+      "clearance_mm": 2.0,
+      "edge": true,
+      "near": [],
+      "avoid_near": [],
+      "role": "USB-A port"
+    },
+    "dc jack": {
+      "w": 8.0,
+      "d": 8.0,
+      "h": -10.0,
+      "heat_w": 0.2,
+      "clearance_mm": 2.0,
+      "edge": true,
+      "near": [],
+      "avoid_near": [],
+      "role": "power input jack"
+    },
+    "reset hole": {
+      "w": 3.5,
+      "d": 3.5,
+      "h": -6.0,
+      "heat_w": 0.0,
+      "clearance_mm": 2.0,
+      "edge": true,
+      "near": [],
+      "avoid_near": [],
+      "role": "reset button hole"
+    },
+    "vent": {
+      "w": 10.0,
+      "d": 2.5,
+      "h": -3.0,
+      "heat_w": 0.0,
+      "clearance_mm": 2.0,
+      "edge": false,
+      "near": [],
+      "avoid_near": [],
+      "role": "air vent slot"
+    },
+    "header pin": {
+      "w": 0.64,
+      "d": 0.64,
+      "h": 6.0,
+      "heat_w": 0.0,
+      "clearance_mm": 0.5,
+      "edge": true,
+      "near": [],
+      "avoid_near": [],
+      "role": "connector pin",
+      "pins": 1,
+      "mount": "through-hole",
+      "rep": "Cable: yes",
+      "why": "Plug-in pin."
+    },
+    "soc": {
+      "w": 27.0,
+      "d": 27.0,
+      "h": 2.2,
+      "heat_w": 3.0,
+      "clearance_mm": 1.5,
+      "edge": false,
+      "near": [
+        "memory chip",
+        "capacitor"
+      ],
+      "avoid_near": [],
+      "role": "main processor / SoC (biggest heat source)",
+      "pins": 1500,
+      "mount": "BGA",
+      "rep": "No (soldered)",
+      "why": "BGA processor; needs reballing equipment."
+    },
+    "memory chip": {
+      "w": 10.0,
+      "d": 7.5,
+      "h": 1.2,
+      "heat_w": 0.4,
+      "clearance_mm": 0.5,
+      "edge": false,
+      "near": [
+        "soc"
+      ],
+      "avoid_near": [],
+      "role": "DRAM memory (short traces to the processor)",
+      "pins": 96,
+      "mount": "BGA",
+      "rep": "No (soldered)",
+      "why": "Soldered DRAM; match density, speed and package."
+    },
+    "mosfet": {
+      "w": 5.0,
+      "d": 6.0,
+      "h": 1.0,
+      "heat_w": 0.6,
+      "clearance_mm": 0.5,
+      "edge": false,
+      "near": [
+        "inductor"
+      ],
+      "avoid_near": [],
+      "role": "power switch in a voltage regulator phase",
+      "pins": 8,
+      "mount": "SMD",
+      "rep": "Hard (soldered)",
+      "why": "Needs a rework station. Match package, Rds(on) and voltage/current rating."
+    },
+    "electrolytic capacitor": {
+      "w": 6.3,
+      "d": 6.3,
+      "h": 7.7,
+      "heat_w": 0.0,
+      "clearance_mm": 0.5,
+      "edge": false,
+      "near": [
+        "inductor"
+      ],
+      "avoid_near": [],
+      "role": "bulk capacitor, tall cylinder (life halves for every +10 \u00b0C)",
+      "pins": 2,
+      "mount": "through-hole or SMD",
+      "rep": "Hard (soldered)",
+      "why": "Match capacitance, voltage, temperature rating and size."
+    },
+    "rj45 jack": {
+      "w": 16.0,
+      "d": 21.5,
+      "h": 13.5,
+      "heat_w": 0.1,
+      "clearance_mm": 1.0,
+      "edge": true,
+      "near": [
+        "ic"
+      ],
+      "avoid_near": [],
+      "role": "Ethernet jack on the board (cable plugs in from an edge)",
+      "pins": 12,
+      "mount": "through-hole",
+      "rep": "Hard (soldered)",
+      "why": "Match magnetics (integrated or not) and footprint."
+    },
+    "connector": {
+      "w": 25.4,
+      "d": 5.0,
+      "h": 8.5,
+      "heat_w": 0.0,
+      "clearance_mm": 1.0,
+      "edge": false,
+      "near": [],
+      "avoid_near": [],
+      "role": "board-to-board / cable connector",
+      "pins": 20,
+      "mount": "through-hole",
+      "rep": "Cable: usually yes",
+      "why": "Match pin count and pitch."
+    },
+    "button": {
+      "w": 6.0,
+      "d": 6.0,
+      "h": 3.5,
+      "heat_w": 0.0,
+      "clearance_mm": 0.5,
+      "edge": true,
+      "near": [],
+      "avoid_near": [],
+      "role": "push button (reachable from an edge)",
+      "pins": 4,
+      "mount": "through-hole",
+      "rep": "Hard (soldered)",
+      "why": "Match footprint and travel."
+    },
+    "transformer": {
+      "w": 8.0,
+      "d": 8.0,
+      "h": 6.0,
+      "heat_w": 0.3,
+      "clearance_mm": 1.0,
+      "edge": false,
+      "near": [
+        "ic"
+      ],
+      "avoid_near": [
+        "crystal",
+        "u.fl connector"
+      ],
+      "role": "small transformer (magnetic field, warms up)",
+      "pins": 6,
+      "mount": "through-hole",
+      "rep": "Hard (soldered)",
+      "why": "Match ratio, isolation and footprint."
+    }
+  },
+  "rules": {
+    "board_edge_keepout_mm": 0.5,
+    "panel_edge_keepout_mm": 3.0,
+    "solder_gap_mm_board": 0.3,
+    "solder_gap_mm_panel": 2.0,
+    "max_board_temp_c": 85,
+    "warn_temp_c": 70,
+    "ambient_c": 25,
+    "heat_spread_mm": 6.0,
+    "deg_c_per_watt": 18.0,
+    "max_heat_density_w_per_cm2": 1.0,
+    "mb_warn_temp_c": 80,
+    "mb_max_temp_c": 95
+  }
+}

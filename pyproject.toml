@@ -1,0 +1,70 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "optwin"
+version = "2.7.0"
+description = "Optwin: a digital twin you can feel. Extract, understand, analyze and test changes on hardware; demonstrated on PCBs."
+readme = "README.md"
+requires-python = ">=3.11"
+dynamic = ["dependencies"]
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+l3d = ["py.typed"]
+
+# ------------------------------------------------------------------ tests
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+filterwarnings = ["ignore::DeprecationWarning:starlette.*"]
+
+# ------------------------------------------------------------------ lint and format
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+src = ["src", "app", "tests", "scripts"]
+extend-exclude = ["app/static/vendor"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # import order
+    "B",        # likely bugs
+    "UP",       # modern syntax
+    "SIM",      # simpler code
+    "C4",       # comprehensions
+    "RUF",      # ruff-specific
+]
+ignore = [
+    "E741",     # short names like l, I are used in geometry maths on purpose
+    "B008",     # FastAPI's File(...) / Body(...) defaults are the documented pattern
+    "C408",     # dict(a=1) is used for API payloads on purpose: it reads like the JSON it builds
+    "SIM108",   # ternaries are not always clearer
+    "RUF001", "RUF002", "RUF003",  # °, ×, – and similar characters in user-facing text are intended
+    "E501",     # line length is the formatter's job; long prompt / message strings are left whole on purpose
+    "RUF046",   # int(round(x)) is needed: round() of a numpy float is not an int
+    "RUF005",   # list concatenation reads fine here
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["l3d"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["B", "SIM"]
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+warn_unused_ignores = true
+files = [
+    "src/l3d/config.py", "src/l3d/jsonio.py", "src/l3d/storage", "src/l3d/api", "src/l3d/service.py",
+    "src/l3d/twin", "src/l3d/ops", "src/l3d/ai/prices.py",
+]

@@ -1,0 +1,16 @@
+{
+  "name": "optwin-web",
+  "private": true,
+  "description": "Frontend tooling only (lint and format). The app itself needs no build step or Node at runtime.",
+  "type": "module",
+  "scripts": {
+    "lint": "eslint app/static/js",
+    "format": "prettier --write \"app/static/**/*.{js,css,html}\"",
+    "format:check": "prettier --check \"app/static/**/*.{js,css,html}\""
+  },
+  "devDependencies": {
+    "eslint": "^9.0.0",
+    "globals": "^15.0.0",
+    "prettier": "^3.0.0"
+  }
+}

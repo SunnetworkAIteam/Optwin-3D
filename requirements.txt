@@ -1,0 +1,38 @@
+# --- core ---
+numpy>=1.24
+scipy>=1.10
+matplotlib>=3.7
+pillow>=10.0
+# 3D models: load, scan, edit, export
+trimesh>=4.0
+# cutting holes / ports into demo models
+manifold3d
+# ray casting fallback
+rtree
+# fast ray casting (if it won't install, rtree is used)
+embreex
+
+# --- web app ---
+fastapi>=0.110
+uvicorn>=0.27
+# file uploads
+python-multipart
+# Excel export of the BOM
+openpyxl>=3.1
+# inspection (photo alignment) and video frames for extra views
+opencv-python-headless>=4.8
+# optional live supplier prices (Nexar / Octopart) and the API test client
+httpx>=0.27
+
+# --- AI providers (only the ones you have keys for are used) ---
+# Claude: part detection, quick checks, chat agent
+anthropic>=0.40
+# Gemini (optional second opinion)
+google-genai>=1.0
+# Groq (optional fallback)
+groq>=0.11
+
+# --- optional formats: STEP/IGES CAD, E57 and LAS scans ---
+# cascadio
+# pye57
+# laspy
