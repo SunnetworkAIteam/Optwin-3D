@@ -4946,3 +4946,45 @@ body[data-page="splash"] #content {
     margin-bottom: 18px;
   }
 }
+/* ===== Explore pop-up, History in Twin, month numbers on Metrics, closable cards ===== */
+.card-x { position: absolute; top: 10px; right: 12px; border: 0; background: none; font-size: 22px; line-height: 1; color: var(--muted); cursor: pointer; padding: 4px; }
+.card-x:hover { color: var(--ink); }
+.modal { position: relative; }
+.ex h3 { margin: 0 0 6px; font-size: 22px; }
+.ex-sub { margin: 0 0 18px; color: var(--muted); }
+.ex-drop { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 30px 20px; border: 2px dashed var(--line);
+  border-radius: 14px; text-align: center; cursor: pointer; transition: border-color 0.15s, background 0.15s; }
+.ex-drop:hover, .ex-drop.over { border-color: var(--accent); background: var(--ok-soft); }
+.ex-ic { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); margin-bottom: 6px; }
+.ex-ic svg { width: 24px; height: 24px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ex-drop b { font-size: 16px; }
+.ex-or u { color: var(--accent); font-weight: 600; }
+.ex-drop small { color: var(--muted); font-size: 12px; margin-top: 4px; }
+.ex-recent h4 { margin: 20px 0 8px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.ex-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--panel); color: var(--ink); font: inherit; cursor: pointer; margin-bottom: 6px; text-align: left; }
+.ex-item:hover { border-color: var(--accent); }
+.ex-item b { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ex-item span { color: var(--muted); font-size: 12.5px; }
+.ex-item svg { width: 16px; height: 16px; fill: none; stroke: var(--muted); stroke-width: 2; }
+.ex-foot { margin: 16px 0 0; font-size: 13px; color: var(--muted); }
+.ctabs .ctab-link { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; color: var(--view-ink);
+  opacity: 0.65; text-decoration: none; font-weight: 600; font-size: 13.5px; }
+.ctabs .ctab-link:hover { opacity: 1; }
+.ctabs .ctab-link em { font-style: normal; font-size: 11px; padding: 1px 6px; border-radius: 99px; background: var(--warn-soft, #fff1d6); color: var(--warn, #9a6200); }
+.hist-tabs .ctab-link { color: var(--ink); }
+.hist-tabs { display: flex; gap: 4px; margin: 0 0 12px; padding: 0; background: none; border: 0; }
+.hist-tabs span.on { padding: 6px 12px; border-radius: 8px; background: var(--ok-soft); color: var(--accent); font-weight: 600; font-size: 13.5px; }
+#page-home .bp-hero { display: none; } /* new twins start from Explore on the product page */
+.mt-month { margin-bottom: 16px; }
+.mt-month-h { display: flex; align-items: baseline; justify-content: space-between; }
+.mt-month-h h3 { margin: 0; }
+.mt-month-h span { color: var(--muted); font-size: 13px; }
+.mt-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 12px; }
+.mt-stats b { display: block; font-size: 24px; }
+.mt-stats span { color: var(--muted); font-size: 13px; }
+/* a smaller Explore pop-up, and the splash words a little lower under the menu */
+.modal:has(.ex) { width: min(420px, 100%); padding: 20px 22px; }
+.ex h3 { margin-bottom: 14px; }
+.ex-drop { padding: 22px 16px; }
+.hz-copy { margin-top: 28px; }

@@ -19,9 +19,6 @@
           ><img id="logo" src="/api/logo" alt="" /><b id="brand">Opt<span class="q">win</span></b></a
         >
         <nav id="rail" aria-label="Pages">
-          <a href="#/boards" data-page="home"
-            ><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" /></svg>Workspace</a
-          >
           <a href="#/twin" data-page="twin" data-needs-board
             ><svg viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5zM3 8v8l9 5 9-5V8M12 13v8" /></svg>Twin</a
           >
@@ -43,7 +40,7 @@
             <option value="">Choose a PCB</option>
           </select></label
         >
-        <a class="icon-btn top-ic" href="#/admin" data-page="admin" data-role="admin" title="Admin: backups and audit log"
+        <a class="icon-btn top-ic" href="#/admin" data-page="admin" data-role="admin" title="Admin: backups and audit trail"
           ><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3z" /></svg><span class="sr">Admin</span></a
         >
         <button class="icon-btn top-ic" id="settings-btn" title="Settings">
@@ -69,11 +66,10 @@
               </div>
               <div class="hz-copy">
                 <h1><span class="nw">Turn any hardware into</span><br />a 3D model <em>you can explore.</em></h1>
-                <p class="hz-lede">See every part up close, catch heat and layout issues early, and ship better designs with confidence. Shown here on a PCB.</p>
+                <p class="hz-lede">See every part up close, catch heat and layout issues early, and ship better designs with confidence.</p>
                 <div class="hz-cta">
-                  <a class="btn primary lg" href="#/boards"
-                    >Get started<svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></svg
-                  ></a>
+                  <button class="btn primary lg" type="button" id="hz-explore">Explore<svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></svg
+                  ></button>
                 </div>
                 <ul class="hz-gain">
                   <li>
@@ -127,8 +123,9 @@
               <div class="bp-start" id="start">
                 <header class="bp-head">
                   <div>
-                    <h1>Workspace</h1>
-                    <p>Upload a PCB to explore every part, its layout and its details.</p>
+                    <nav class="ctabs hist-tabs" aria-label="Views"><a class="ctab-link" href="#/twin">Twin</a><span class="on">History</span></nav>
+                    <h1>History</h1>
+                    <p>Every twin you've built, every change made to it, and what needs a closer look.</p>
                   </div>
                   <label class="bp-search"
                     ><svg viewBox="0 0 24 24">
@@ -259,7 +256,10 @@
             <div class="twin">
               <div class="stage-wrap">
                 <nav id="ctabs" class="ctabs" aria-label="PCB views">
-                  <button data-c="3d" class="on">Twin</button><button data-c="photo" disabled>Photo &amp; edit</button>
+                  <button data-c="3d" class="on">Twin</button><button data-c="photo" disabled>Photo &amp; edit</button
+                  ><a class="ctab-link" href="#/boards/history">History</a><a class="ctab-link" href="#/boards/attention"
+                    >Needs attention<em class="w hidden" id="ct-att-n">0</em></a
+                  >
                   <div class="right" id="board-title"></div>
                 </nav>
                 <div class="stage" id="stage">

@@ -29,7 +29,7 @@ async function draw() {
         }</table>
       </section>
     </div>
-    <section class="card" style="margin-top:16px"><h3>Audit log</h3>
+    <section class="card" style="margin-top:16px"><h3>Audit trail</h3>
       <div class="tblwrap" style="max-height:460px;margin-top:8px"><table class="tbl"><tr><th>When</th><th>User</th><th>Action</th><th>Result</th><th class="num">Time</th></tr>
       ${
         audit

@@ -10,7 +10,7 @@ const WALKABLE_MM = 1.2; // parts lower than this are painted on the road and ca
 const EXPLODE_MS = 650;
 // the walker: a pink penguin picture (front: image by Freepik; back: made from it), turned to face where it goes
 const WALKER_IMG = { front: "/static/img/walker.png", back: "/static/img/walker_back.png" };
-const WALKER_ASPECT = 382 / 512; // width / height of the pictures
+const WALKER_ASPECT = 455 / 512; // width / height of the pictures
 const WALKER_TURN_MS = 180; // how long the quick turn between front and back takes
 const WALK_JUMP_MS = 650; // one jump, take-off to landing
 const WALK_IDLE_FACE_MS = 900; // standing still this long, the penguin turns to face you
@@ -272,7 +272,7 @@ export class TwinViewer extends Viewer {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: walkerTexture("front"), transparent: true }));
     this._walkerSide = "front";
     sprite.center.set(0.5, 0.02);
-    const h = s * 4.4;
+    const h = s * 2.8; // a small walker, so the parts stay the focus
     sprite.scale.set(h * WALKER_ASPECT, h, 1);
     body.add(sprite);
     this.walkerSprite = sprite;
@@ -293,11 +293,11 @@ export class TwinViewer extends Viewer {
     const sp = this.walkerSprite;
     if (!sp) return;
     const now = performance.now() / 1000;
-    const h = this.walkerR * 4.4;
+    const h = this.walkerR * 2.8;
     const moving = Math.abs(go) > 0.05;
     const step = now * 11;
-    sp.material.rotation = moving ? Math.sin(step * 0.5) * 0.03 : 0; // a slight rock as it rolls
-    let lift = moving ? Math.abs(Math.sin(step)) * h * 0.02 : 0; // a small bounce on its wheels
+    sp.material.rotation = moving ? Math.sin(step) * 0.12 : Math.sin(now * 1.6) * 0.03;
+    let lift = moving ? Math.abs(Math.sin(step)) * h * 0.06 : 0;
     const hop = this._hopAt ? (performance.now() - this._hopAt) / 450 : 1;
     if (hop < 1) lift += Math.sin(hop * Math.PI) * h * 0.35;
     const jump = this._jumpAt ? (performance.now() - this._jumpAt) / WALK_JUMP_MS : 1;

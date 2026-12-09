@@ -343,6 +343,11 @@ async function drawHome() {
   $("#m-cost").textContent = `$${m.ai_cost.toFixed(2)}`;
   drawHistory();
   $("#b-att-n").textContent = home.attention_total;
+  const ct = $("#ct-att-n");
+  if (ct) {
+    ct.textContent = home.attention_total;
+    ct.classList.toggle("hidden", !home.attention_total);
+  }
   $("#b-att-n").classList.toggle("hidden", !home.attention_total);
   $("#b-attention").innerHTML =
     home.attention
@@ -559,8 +564,10 @@ $("#board-select").onchange = (e) => {
 };
 export { drawSwitcher };
 
-onPage("home", async () => {
-  crumbs([["Workspace"]]);
+onPage("home", async (p) => {
+  crumbs([["History"]]);
+  const want = { history: "history", attention: "attention", pcbs: "pcbs" }[p?.tab];
+  if (want) $(`#ws-tabs button[data-t="${want}"]`)?.click();
   drawRulers();
   drawBoards();
   drawHome();

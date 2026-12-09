@@ -7,6 +7,7 @@ import { refresh } from "./features/boards.js";
 import "./features/board-view.js";
 import { openChat } from "./features/chats.js";
 import { loadStatus } from "./features/settings.js";
+import "./features/explore.js";
 import "./features/splash.js";
 import "./features/tabs.js";
 import "./features/uploads.js";

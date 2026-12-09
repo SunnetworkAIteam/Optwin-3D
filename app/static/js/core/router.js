@@ -32,7 +32,8 @@ function parse() {
   const [path, query] = raw.split("?");
   const parts = path.split("/").filter(Boolean).map(decodeURIComponent);
   const params = Object.fromEntries(new URLSearchParams(query || ""));
-  const page = parts[0] === "welcome" ? "splash" : parts[0] === "boards" || !parts[0] ? "home" : parts[0];
+  const page = parts[0] === "welcome" || !parts[0] ? "splash" : parts[0] === "boards" ? "home" : parts[0];
+  if (page === "home") params.tab = parts[1]; // History page: #/boards/history or #/boards/attention
   if (page === "twin" || page === "bom" || page === "inspect") params.board = parts[1];
   if (page === "part") Object.assign(params, { board: parts[1], part: parts[2] != null ? +parts[2] : null });
   return { page: handlers[page] ? page : "home", params };
@@ -47,7 +48,7 @@ export async function route() {
     a.classList.toggle(
       "on",
       a.dataset.page === current.page ||
-        (current.page === "part" && a.dataset.page === "twin") ||
+        ((current.page === "part" || current.page === "home") && a.dataset.page === "twin") || // History is part of Twin
         (current.page === "inspect" && a.dataset.page === "compare"), // inspecting is part of Compare
     ),
   );

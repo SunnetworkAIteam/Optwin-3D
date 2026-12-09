@@ -14,7 +14,7 @@ const METRICS = {
   cost: { label: "AI cost per run", get: (r) => r.cost_usd, fmt: money },
   time: { label: "Analysis time", get: (r) => r.analysis_sec, fmt: secs },
 };
-const state = { metric: "f1", data: null };
+const state = { metric: "f1", data: null, month: null };
 
 function chart(runs, models, metric) {
   const m = METRICS[metric];
@@ -61,11 +61,17 @@ function render() {
   const { usage, runs, models } = state.data;
   const t = usage.totals;
   const modelNames = models.map((m) => m.model);
+  const m = state.month;
+  const month = m
+    ? `<section class="card mt-month"><div class="mt-month-h"><h3>This month</h3><span>${esc(m.label)}</span></div><div class="mt-stats">
+        <div><b>${num(m.boards, 0)}</b><span>PCBs</span></div><div><b>${num(m.parts, 0)}</b><span>parts measured</span></div>
+        <div><b>${m.coverage != null ? `${Math.round(m.coverage * 100)}%` : "–"}</b><span>avg. coverage</span></div>
+        <div><b>$${m.ai_cost.toFixed(2)}</b><span>AI spend</span></div></div></section>`
+    : "";
   root.innerHTML = `
     <div class="page-head"><div><h1>Metrics</h1>
-      </div></div>
-    <div class="kpis">
-      <div class="kpi"><b>${runs.length}</b><span>analysed runs</span></div>
+      </div></div>${month}    <div class="kpis">
+      <div class="kpi"><b>${runs.length}</b><span>analyzed runs</span></div>
       <div class="kpi"><b>${money(t.cost_usd)}</b><span>total AI cost</span></div>
       <div class="kpi"><b>${money(usage.avg_cost_per_board_usd)}</b><span>average cost per PCB</span></div>
       <div class="kpi"><b>${pct(t.cache_hit_rate)}</b><span>calls answered from cache</span></div>
@@ -111,7 +117,9 @@ onPage("metrics", async () => {
   crumbs([["Metrics"]]);
   root.innerHTML = '<p class="note">Loading metrics…</p>';
   try {
-    state.data = await api("/api/metrics/overview");
+    const [data, home] = await Promise.all([api("/api/metrics/overview"), api("/api/home").catch(() => null)]);
+    state.data = data;
+    state.month = home?.month || null;
     if (!state.data.runs.some((r) => r.accuracy)) state.metric = "confidence";
     render();
   } catch (e) {

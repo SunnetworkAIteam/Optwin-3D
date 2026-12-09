@@ -11,13 +11,23 @@ const map = $("#minimap");
 const TOUR_STEP_MS = 9000;
 let tour = null;
 
-const WALK_HELP = `<h4>Walking the board</h4>
-  <ul class="how"><li><b>Click the board</b> to walk there</li><li><b>Drag</b> to look around the robot</li>
+const WALK_HELP = `<button class="card-x" data-close-card aria-label="Close" title="Close">×</button><h4>Walking the board</h4>
+  <ul class="how"><li><b>Click the board</b> to walk there</li><li><b>Drag</b> to look around the penguin</li>
   <li><b>Scroll</b> to zoom in or out</li><li><b>Space</b> to jump</li><li><b>Click a part</b> to walk up to it and open it</li></ul>
-  <p class="note">Arrows or W A S D move the robot the way you look; Shift runs; Enter opens the part in front of it.</p>`;
+  <p class="note">Arrows or W A S D move the penguin the way you look; Shift runs; Enter opens the part in front of it.</p>`;
 
-function showCard(html) {
-  card.innerHTML = html;
+// the walking tips show once; after that (or after closing them) the walk starts clean
+function walkHelp() {
+  try {
+    if (localStorage.getItem("walk-help-seen")) return "";
+    localStorage.setItem("walk-help-seen", "1");
+  } catch {
+    // private mode: the tips may show again next visit
+  }
+  return WALK_HELP;
+}
+
+function showCard(html) {  card.innerHTML = html;
   card.classList.toggle("hidden", !html);
   card.classList.toggle("at-top", viewer.mode === "walk"); // keep the walker visible at the bottom
 }
@@ -34,7 +44,7 @@ export function setMode(mode) {
   map.classList.toggle("hidden", mode !== "walk");
   if (mode === "orbit") showCard("");
   if (mode === "walk") {
-    showCard(WALK_HELP);
+    showCard(walkHelp());
     viewer.renderer.domElement.focus?.();
     viewer.drawMinimap(map);
   }
@@ -66,7 +76,7 @@ viewer.onNear = (id) => {
     p
       ? `<h4>#${p.id} ${esc(p.name || p.type)}</h4>${num(p.size[0])} × ${num(p.size[1])} × ${num(p.size[2])} mm${p.temp_c != null ? `, about ${num(p.temp_c)} °C` : ""}.
          <div class="acts"><button class="btn sm primary" data-info="${p.id}">Open details (Enter)</button></div>`
-      : WALK_HELP,
+      : "",
   );
 };
 viewer.onEnter = (id) => showDetail(id);
@@ -282,6 +292,7 @@ card.addEventListener("click", async (e) => {
   const t = e.target.closest("button");
   if (!t) return;
   if (t.dataset.rules !== undefined) return rulesModal();
+  if (t.dataset.closeCard !== undefined) return showCard("");
   if (t.dataset.info) return showDetail(+t.dataset.info);
   if (t.dataset.reset !== undefined) {
     viewer.clearGhost();
