@@ -4924,3 +4924,25 @@ body[data-page="splash"] #top {
 body[data-page="splash"] #content {
   margin-top: calc(-1 * var(--top)); /* the page runs up under the menu */
 }
+/* Splash: the words sit centered between the menu and the steps, never against the menu; shorter screens get a smaller heading */
+.hz-copy {
+  top: calc(var(--top) + (100% - var(--top) - 190px) / 2);
+}
+.hz-copy h1 {
+  font-size: clamp(30px, min(3.3vw, 6vh), 54px);
+}
+@media (max-height: 760px) {
+  .hz-cards {
+    padding-bottom: 30px;
+  }
+  .hz-copy {
+    top: calc(var(--top) + (100% - var(--top) - 140px) / 2);
+  }
+  .hz-gain {
+    margin-top: 18px;
+    gap: 8px;
+  }
+  .hz-copy .hz-lede {
+    margin-bottom: 18px;
+  }
+}
