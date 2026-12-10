@@ -145,7 +145,7 @@ def _risks(row: dict[str, Any]) -> list[str]:
     if row["max_temp_c"] and row["temp_c"] and row["temp_c"] >= HOT_RATIO * row["max_temp_c"]:
         risks.append(f"runs at {row['temp_c']:g} °C, close to its {row['max_temp_c']:g} °C rating")
     if row["confidence"] is not None and row["confidence"] < 0.5 and row["source_kind"] == "ai":
-        risks.append("identity uncertain: check it on the photo")
+        risks.append("identification uncertain: verify in Capture & edit")
     return risks
 
 

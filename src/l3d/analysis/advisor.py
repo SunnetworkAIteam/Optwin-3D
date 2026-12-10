@@ -527,10 +527,10 @@ def _heatsink(L, act):
         f"Estimated {T0:.0f} → {T1:.0f} °C."
     )
     reasons = [
-        f"A {t['w']} × {t['d']} × {t['h']} mm heatsink sits on the part, so it needs no board space"
+        f"A {t['w']} × {t['d']} × {t['h']} mm heatsink mounts on the component, so it requires no additional PCB area"
         + (f"; it covers {sw:.0f} × {sh:.0f} mm of the part's top" if (sw, sh) != (t["w"], t["d"]) else "")
         + ".",
-        f"Total height becomes about {top:.1f} mm above the board: check the case/enclosure has that room.",
+        f"Total height becomes about {top:.1f} mm above the PCB surface: confirm the enclosure has sufficient clearance.",
         f"It works best with airflow over it or a thermal pad to the case; keep the area around #{c['id']} open for air.",
     ]
     return dict(verdict=verdict, options=[], reasons=reasons, resize=None)
@@ -598,7 +598,7 @@ def make_room_ideas(L, need):
                 f'{w:.1f} × {h:.1f} mm spot — ask: "move #{c["id"]}" or "make #{c["id"]} smaller".'
             )
     return ideas[:3] or [
-        "No single part frees enough room; consider the other side of the board or a smaller variant of the part."
+        "No single component frees enough area; consider the other side of the PCB or a smaller variant of the component."
     ]
 
 
@@ -693,7 +693,7 @@ def _resize(L, act):
         blockers = sorted(set(lab[hit].ravel()) - {0})
         out = (new_fp & ~L.region).any()
         if blockers or out:
-            verdict = f"Not in place: the bigger part would hit {', '.join('#' + str(b) + ' ' + L.comp(b)['type'] for b in blockers) or 'the board edge'}."
+            verdict = f"Not in place: the bigger part would hit {', '.join('#' + str(b) + ' ' + L.comp(b)['type'] for b in blockers) or 'the PCB edge'}."
             opts, _ = L.place(w1, h1, c["type"], exclude=c["id"], heat_w=P)
             if opts:
                 verdict += f" It fits if moved to x {opts[0]['x_mm']}, y {opts[0]['y_mm']} mm."

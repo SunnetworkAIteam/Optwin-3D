@@ -55,7 +55,7 @@ def check_move(
     t_now = L.temp(in_r, in_c)
     t_after = t_now + heat_w * theta(L.lib, typ, L.rules)
     if not on_board:
-        checks = [("Space", "fail", "off the board: move it inside the board outline")]
+        checks = [("Space", "fail", "outside the PCB: move it inside the PCB outline")]
     else:
         clear = max(t.get("clearance_mm", 0.5), L.gap)
         edge = float(L.edge_dist[int(in_r), int(in_c)])

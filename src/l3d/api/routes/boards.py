@@ -51,7 +51,7 @@ def list_boards():
                 note=b["note"],
                 created=b["created"],
                 letter=store.board_letter(b["id"]) if b["status"] == "ready" else None,
-                source=summary.get("source", "3d"),
+                source=summary.get("source") or ("photo" if service.is_photo(b["file"]) else "3d"),
                 parts=summary.get("components"),
                 free_pct=summary.get("free_pct"),
                 max_temp_c=summary.get("max_temp_c"),
@@ -168,7 +168,7 @@ def board_detections(bid: str):
     require_board(bid)
     det = service.detections(bid)
     if not det:
-        raise HTTPException(404, "this PCB was not made from a photo")
+        raise HTTPException(404, "This PCB was not imported from a 2D capture.")
     a = service.analysis(bid)
     components = {c["id"]: c for c in a["components"]}
     for p in det["parts"]:
@@ -191,7 +191,7 @@ def board_edit(bid: str, body: dict = Body(...)):
     require_board(bid)
     if not service.detections(bid):
         raise HTTPException(
-            400, "only PCBs made from a photo can be edited this way; use rename for PCBs from 3D files"
+            400, "Only PCBs imported from a 2D capture can be edited this way; use Rename for PCBs from 3D models."
         )
     summary = service.edit_parts(bid, body.get("ops", []))
     return dict(ok=True, summary=summary)

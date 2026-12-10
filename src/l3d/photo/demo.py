@@ -180,7 +180,7 @@ def use_stand_in(truth, miss=0.12, seed=7):
         """Stand-in vision model: answers the board check, detection tiles and close-up sheets from the ground truth."""
         if '"is_board"' in prompt:
             return (
-                '{"is_board": true, "kind": "motherboard", "brand": "Demo", "model": "ATX demo board", "form_factor": "ATX", '
+                '{"is_board": true, "kind": "motherboard", "brand": "Demo", "model": "ATX sample PCB", "form_factor": "ATX", '
                 f'"view": "top", "board_box": [{1000 * MARGIN / (BOARD[1] * PX_PER_MM + 2 * MARGIN):.1f}, '
                 f"{1000 * MARGIN / (BOARD[0] * PX_PER_MM + 2 * MARGIN):.1f}, "
                 f"{1000 - 1000 * MARGIN / (BOARD[1] * PX_PER_MM + 2 * MARGIN):.1f}, {1000 - 1000 * MARGIN / (BOARD[0] * PX_PER_MM + 2 * MARGIN):.1f}], "

@@ -60,3 +60,15 @@ export const money = (v) =>
 /** Seconds as "42 s" or "3 min 5 s". */
 export const secs = (v) =>
   v == null ? "–" : v < 60 ? `${Math.round(v)} s` : `${Math.floor(v / 60)} min ${Math.round(v % 60)} s`;
+
+/** A short, plain-language reason for a failed analysis (the full technical message belongs in a tooltip). */
+export function friendlyError(msg) {
+  const m = String(msg || "");
+  if (/API_KEY is not set/i.test(m)) return "AI key missing: add it to the .env file";
+  if (/\b401\b|authentication_error|invalid (bearer|x-api-key|api key)/i.test(m)) return "AI key rejected: check the key in .env";
+  if (/\b429\b|rate.?limit/i.test(m)) return "AI rate limit reached: try again shortly";
+  if (/\b5(00|02|03|29)\b|overloaded|unavailable/i.test(m)) return "AI service unavailable: try again shortly";
+  if (/timed? ?out|timeout/i.test(m)) return "The analysis timed out: try again";
+  const plain = m.replace(/^[A-Za-z]+(Error|Exception): /, "");
+  return plain.length > 90 ? plain.slice(0, 87) + "…" : plain || "Analysis failed";
+}

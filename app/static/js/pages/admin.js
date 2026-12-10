@@ -11,10 +11,10 @@ const size = (b) =>
 async function draw() {
   const [audit, backups] = await Promise.all([api("/api/admin/audit?limit=150"), api("/api/admin/backups")]);
   root.innerHTML = `
-    <div class="page-head"><div><h1>Admin</h1><p class="lede">The backups that protect every PCB, and what has changed.</p></div></div>
+    <div class="page-head"><div><h1>Admin</h1><p class="lede">Backups and audit trail for all PCB data.</p></div></div>
     <div>
       <section class="card"><h3>Backups</h3>
-        <p class="note">${backups.every_hours > 0 ? `Made automatically every ${backups.every_hours} h` : "Automatic backups are off (BACKUP_EVERY_HOURS=0)"}; the newest ${backups.keep} are kept in <code>${esc(backups.folder)}</code>. Restoring keeps a copy of the current data first.</p>
+        <p class="note">${backups.every_hours > 0 ? `Created automatically every ${backups.every_hours} h` : "Automatic backups are off (BACKUP_EVERY_HOURS=0)"}; the latest ${backups.keep} are retained in <code>${esc(backups.folder)}</code>. Current data is backed up automatically before any restore.</p>
         <button class="btn primary" id="bk-now" style="margin:6px 0 10px">Back up now</button>
         <table class="tbl"><tr><th>Backup</th><th>PCBs</th><th>Size</th><th></th></tr>
         ${
@@ -39,7 +39,7 @@ async function draw() {
             ) => `<tr><td>${new Date(a.t * 1000).toLocaleString()}</td><td>${esc(a.username || "–")} <span class="note">${esc(a.role || "")}</span></td><td><code>${esc(a.method)} ${esc(a.path)}</code></td>
         <td><span class="pill ${a.status < 300 ? "ok" : a.status < 500 ? "warn" : "fail"}">${a.status}</span></td><td class="num">${Math.round(a.ms)} ms</td></tr>`,
           )
-          .join("") || '<tr><td colspan="5" class="note">Nothing changed yet.</td></tr>'
+          .join("") || '<tr><td colspan="5" class="note">No changes recorded yet.</td></tr>'
       }
       </table></div></section>`;
   wire();
@@ -50,7 +50,7 @@ function wire() {
     $("#bk-now").disabled = true;
     try {
       await api("/api/admin/backups", { method: "POST" });
-      toast("Backup made");
+      toast("Backup created");
       draw();
     } catch (err) {
       toast(err.message, 5000);
@@ -60,14 +60,14 @@ function wire() {
   $$("[data-restore]", root).forEach(
     (b) =>
       (b.onclick = () => {
-        modal(`<h3>Restore this backup?</h3><p>Every PCB, chat, edit and setting goes back to how it was when this backup was made. A backup of the current data is made first, so you can undo this.</p>
+        modal(`<h3>Restore this backup?</h3><p>All PCBs, chats, edits and settings will be restored to the state captured in this backup. Current data is backed up first, so this can be undone.</p>
           <div class="acts"><button class="btn" data-close>Cancel</button><button class="btn primary" id="rs-go">Restore</button></div>`);
         $("#rs-go").onclick = async () => {
           $("#rs-go").disabled = true;
           try {
             await api(`/api/admin/backups/${encodeURIComponent(b.dataset.restore)}/restore`, { method: "POST" });
             closeModal();
-            toast("Restored. Reloading…");
+            toast("Backup restored. Reloading…");
             setTimeout(() => location.reload(), 1200);
           } catch (err) {
             toast(err.message, 6000);
@@ -81,7 +81,7 @@ function wire() {
 onPage("admin", async () => {
   crumbs([["Admin"]]);
   if (S.user && S.user.role !== "admin") {
-    root.innerHTML = '<p class="note">Only admins can open this page.</p>';
+    root.innerHTML = '<p class="note">You need administrator access to view this page.</p>';
     return;
   }
   root.innerHTML = '<p class="note">Loading…</p>';

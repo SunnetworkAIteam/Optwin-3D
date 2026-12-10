@@ -187,7 +187,7 @@ def start_inspection(
     elif file is not None:
         path = save_upload(file, service.PHOTO_EXT)
     else:
-        raise HTTPException(400, "add a photo, or ask for a test photo")
+        raise HTTPException(400, "Add a capture, or try the sample with simulated defects.")
     try:
         jid = twin.start_inspection(bid, path, mode, planted)
     except ValueError as e:

@@ -158,13 +158,13 @@ def check_board_shape(ext_mm):
     """A circuit board is a thin, flat plate: much thinner than it is wide (parts on it included)."""
     e = np.sort(np.asarray(ext_mm, float))
     if e[2] < 5:
-        return False, f"It is only {e[2]:.1f} mm across: too small to be a circuit board."
+        return False, f"It is only {e[2]:.1f} mm across: too small to be a PCB."
     if e[2] > 700:
-        return False, f"It is {e[2]:.0f} mm across: bigger than any circuit board (max ~600 mm)."
+        return False, f"It is {e[2]:.0f} mm across: larger than any supported PCB (max ~600 mm)."
     if e[0] / e[1] > 0.4:
         return False, (
-            f"It is {e[0]:.0f} × {e[1]:.0f} × {e[2]:.0f} mm: not a thin flat plate, so it does not look like a "
-            f"circuit board (a board is much thinner than it is wide)."
+            f"It is {e[0]:.0f} × {e[1]:.0f} × {e[2]:.0f} mm: not a thin flat plate, so it does not appear to be a "
+            f"PCB (a PCB is much thinner than it is wide)."
         )
     return True, ""
 

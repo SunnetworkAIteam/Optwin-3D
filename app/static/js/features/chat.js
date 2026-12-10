@@ -50,10 +50,10 @@ export function showContext() {
   const el = $("#context-chip");
   const p = S.selected != null ? S.data?.parts.find((q) => q.id === S.selected) : null;
   const bits = [];
-  if (p) bits.push(`Asking about <b>#${p.id} ${esc(p.name || p.type)}</b>`);
+  if (p) bits.push(`Context: <b>#${p.id} ${esc(p.name || p.type)}</b>`);
   if (S.layer && viewer.layer) bits.push(`${esc(viewer.layer.title)} layer on`);
   el.innerHTML = bits.length
-    ? `<span>${bits.join(", ")}</span>${p ? '<button title="Clear the selected part">✕</button>' : ""}`
+    ? `<span>${bits.join(", ")}</span>${p ? '<button title="Clear the selected component">✕</button>' : ""}`
     : "";
   el.classList.toggle("hidden", !bits.length);
 }

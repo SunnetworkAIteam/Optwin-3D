@@ -194,7 +194,7 @@ def inspect(
                     best, bj = s, j
             if bj is None or best < 0.2:
                 if c["id"] not in already and c.get("identified", True):
-                    findings.append(dict(part=c["id"], ref=c.get("ref"), name=c.get("name") or c["type"], type=c["type"], kind="missing", box=box, note="not found by the AI in the new photo"))  # fmt: skip
+                    findings.append(dict(part=c["id"], ref=c.get("ref"), name=c.get("name") or c["type"], type=c["type"], kind="missing", box=box, note="not detected by the AI in the new capture"))  # fmt: skip
                 continue
             used.add(bj)
             d = projected[bj]

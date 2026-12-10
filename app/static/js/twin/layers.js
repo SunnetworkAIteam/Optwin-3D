@@ -14,7 +14,7 @@ export async function applyLayer(name) {
     viewer.setLayer(S.layer ? await api(`/api/boards/${S.current}/layers/${S.layer}`) : null);
   } catch (e) {
     viewer.setLayer(null);
-    toast("Could not show that layer: " + e.message);
+    toast("Couldn't display this layer: " + e.message);
   }
   drawLegend();
   showContext();

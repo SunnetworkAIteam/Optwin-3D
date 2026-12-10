@@ -66,8 +66,8 @@ function changeTable(d) {
         `<tr><td><span class="pill run">Moved</span></td><td>${esc(m.name)} <span class="note">${esc(m.ref || "#" + m.id)}</span></td><td>–</td><td class="num">–</td><td class="num">${num(m.moved_mm)} mm</td></tr>`,
     )
     .join("");
-  if (!lines && !moved) return '<p class="note">No BOM lines changed and no parts moved in this version.</p>';
-  return `<table class="tbl"><tr><th>Change</th><th>Part</th><th>Part number / value</th><th class="num">Qty</th><th class="num">Cost or shift</th></tr>${moved}${lines}</table>`;
+  if (!lines && !moved) return '<p class="note">No BOM lines changed and no components moved in this version.</p>';
+  return `<table class="tbl"><tr><th>Change</th><th>Component</th><th>Part number / value</th><th class="num">Qty</th><th class="num">Cost or shift</th></tr>${moved}${lines}</table>`;
 }
 
 async function drawDiff() {
@@ -75,7 +75,7 @@ async function drawDiff() {
   if (!out || state.pick == null) return;
   if (state.list.length < 2) {
     out.innerHTML =
-      '<p class="note">This is the first version. Move, swap, rename or edit a part and the BOM saves a new version here.</p>';
+      '<p class="note">This is the first version. Moving, swapping, renaming or editing a component saves a new version here.</p>';
     return;
   }
   out.innerHTML = '<p class="note">Comparing…</p>';
@@ -90,7 +90,7 @@ async function drawDiff() {
       d.count.quantity + d.count.cost
     } changed, ${d.moved.length} moved</span></div>${changeTable(d)}`;
   } catch (e) {
-    out.innerHTML = `<p class="note">Could not compare: ${esc(e.message)}</p>`;
+    out.innerHTML = `<p class="note">Couldn't compare versions: ${esc(e.message)}</p>`;
   }
 }
 
@@ -108,7 +108,7 @@ function drawList() {
     .join("");
   const i = nums.indexOf(state.pick);
   $("#vs-base").innerHTML =
-    `<option value="">the version before</option>` +
+    `<option value="">Previous version</option>` +
     state.list
       .filter((v) => v.n < state.pick)
       .map(
@@ -131,17 +131,17 @@ export async function drawVersions(board) {
       state.board === board && list.some((v) => v.n === state.pick) && state.pick !== state.list.at(-1)?.n;
     state = { board, list, pick: keepPick ? state.pick : (list.at(-1)?.n ?? null), base: keepPick ? state.base : null };
   } catch (e) {
-    box.innerHTML = `<p class="note">Versions are not available: ${esc(e.message)}</p>`;
+    box.innerHTML = `<p class="note">Version history unavailable: ${esc(e.message)}</p>`;
     return;
   }
   const L = state.list;
-  box.innerHTML = `<div class="bp-totals-head"><h4 class="sec">Versions</h4><span class="note">The BOM saves a new version every time the twin changes.</span></div>
-    <div class="vs-sparks">${spark(L, "parts", "Parts", (v) => num(v, 0))}${spark(L, "lines", "BOM lines", (v) => num(v, 0))}${spark(
+  box.innerHTML = `<div class="bp-totals-head"><h4 class="sec">Versions</h4><span class="note">A new BOM version is saved automatically every time the twin changes.</span></div>
+    <div class="vs-sparks">${spark(L, "parts", "Components", (v) => num(v, 0))}${spark(L, "lines", "BOM lines", (v) => num(v, 0))}${spark(
       L,
       "free_pct",
-      "Free board area",
+      "Available PCB area",
       (v) => `${num(v)}%`,
-    )}${spark(L, "max_temp_c", "Hottest point", (v) => `${num(v)} °C`)}</div>
+    )}${spark(L, "max_temp_c", "Peak temperature", (v) => `${num(v)} °C`)}</div>
     <div class="vs-body"><div class="vs-list" id="vs-list"></div>
       <div class="vs-main"><div class="vs-tools"><label>Compare with <select id="vs-base"></select></label>
         <input id="vs-name" placeholder="Name this version, e.g. Variant B" aria-label="Version name" maxlength="60"><button class="btn sm" id="vs-save">Save name</button></div>

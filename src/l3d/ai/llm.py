@@ -85,7 +85,7 @@ def status():
 DETECT_CHOICES = (
     ("claude-opus-5-5", "Claude Opus 5.5 · most accurate"),
     ("claude-sonnet-5-5", "Claude Sonnet 5.5 · faster, cheaper"),
-    ("gemini-4-argon", "Gemini 4 Argon · strong on images"),
+    ("gemini-4-argon", "Gemini 4 Argon · strong on visual inputs"),
     ("gemini-3.8-flash", "Gemini 3.8 Flash · fastest"),
 )
 

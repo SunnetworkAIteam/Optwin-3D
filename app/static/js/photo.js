@@ -77,7 +77,7 @@ export class PhotoEditor {
       if (d.mode === "new" && d.moved && (d.box[2] - d.box[0]) * this.W > 4 && (d.box[3] - d.box[1]) * this.H > 4) {
         const p = {
           id: "new" + Date.now(),
-          name: "New part",
+          name: "New component",
           type: "unknown",
           box: d.box,
           conf: 1,
@@ -86,7 +86,7 @@ export class PhotoEditor {
         };
         this.parts.push(p);
         this.push(
-          { op: "add", box: d.box.map((v) => +v.toFixed(5)), type: "unknown", name: "New part", tmp: p.id },
+          { op: "add", box: d.box.map((v) => +v.toFixed(5)), type: "unknown", name: "New component", tmp: p.id },
           p,
           null,
         );

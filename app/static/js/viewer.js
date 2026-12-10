@@ -89,6 +89,48 @@ export function clear(g) {
   }
 }
 
+/** The stage backdrop: a soft radial glow behind the PCB instead of a flat fill (lightly dithered: no banding). */
+function stageBackdrop() {
+  const n = 512,
+    c = document.createElement("canvas");
+  c.width = c.height = n;
+  const g = c.getContext("2d");
+  const grd = g.createRadialGradient(n / 2, n * 0.42, n * 0.04, n / 2, n / 2, n * 0.72);
+  grd.addColorStop(0, "#1d302b");
+  grd.addColorStop(1, "#0a1311");
+  g.fillStyle = grd;
+  g.fillRect(0, 0, n, n);
+  const img = g.getImageData(0, 0, n, n);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const d = (Math.random() - 0.5) * 3;
+    img.data[i] += d;
+    img.data[i + 1] += d;
+    img.data[i + 2] += d;
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** A soft contact shadow texture: dark in the middle, fading to nothing at the edges. */
+let shadowTex = null;
+function contactShadow() {
+  if (shadowTex) return shadowTex;
+  const n = 256,
+    c = document.createElement("canvas");
+  c.width = c.height = n;
+  const g = c.getContext("2d");
+  const grd = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
+  grd.addColorStop(0, "rgba(0,0,0,0.6)");
+  grd.addColorStop(0.55, "rgba(0,0,0,0.35)");
+  grd.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = grd;
+  g.fillRect(0, 0, n, n);
+  shadowTex = new THREE.CanvasTexture(c);
+  return shadowTex;
+}
+
 export class Viewer {
   constructor(el) {
     this.el = el;
@@ -101,7 +143,7 @@ export class Viewer {
     Object.assign(this.labels.domElement.style, { position: "absolute", inset: "0", pointerEvents: "none" });
     el.appendChild(this.labels.domElement);
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x0e1917);
+    this.scene.background = stageBackdrop();
     this.camera = new THREE.PerspectiveCamera(35, 1, 0.1, 1e6);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
@@ -112,6 +154,9 @@ export class Viewer {
     const fill = new THREE.DirectionalLight(0xffffff, 0.5);
     fill.position.set(-2, 1, -1);
     this.scene.add(fill);
+    const rim = new THREE.DirectionalLight(0xbfe8da, 0.7); // from behind: a cool edge that lifts the PCB off the stage
+    rim.position.set(-2, 1.2, -3);
+    this.scene.add(rim);
     this.world = new THREE.Group();
     this.world.rotation.x = -Math.PI / 2;
     this.scene.add(this.world);
@@ -176,8 +221,56 @@ export class Viewer {
       this.controls.update();
       this.renderer.render(this.scene, this.camera);
       this.labels.render(this.scene, this.camera);
+      if (now - (this._dcAt || 0) > 120) {
+        this._dcAt = now;
+        this.declutter();
+      }
     };
     loop();
+  }
+  /**
+   * Hide part numbers that would overlap: labels are placed in priority order (the selected part, then larger parts)
+   * and one that would cover an already placed label or a comment pin is hidden. Zooming in reveals more.
+   * Hidden parts stay clickable on the model.
+   */
+  declutter() {
+    const marks = this.markers.children;
+    if (!marks.length) return;
+    const w = this.el.clientWidth,
+      h = this.el.clientHeight;
+    if (!w || !h) return;
+    const v = new THREE.Vector3(),
+      sizes = (this._labelSizes ||= new Map()),
+      area = (this._areaById ||= new Map((this.data?.parts || []).map((p) => [String(p.id), p.size[0] * p.size[1]])));
+    const rect = (o) => {
+      const el = o.element;
+      if (el.style.display === "none") return null; // behind the camera
+      o.getWorldPosition(v).project(this.camera);
+      const key = el.className.includes("cpin") ? "pin" + el.textContent.length : el.textContent.length;
+      if (!sizes.has(key) && el.offsetWidth) sizes.set(key, [el.offsetWidth, el.offsetHeight]);
+      const [bw, bh] = sizes.get(key) || [22, 16];
+      const x = (v.x * 0.5 + 0.5) * w,
+        y = (-v.y * 0.5 + 0.5) * h,
+        pad = 2;
+      return [x - bw / 2 - pad, y - bh / 2 - pad, x + bw / 2 + pad, y + bh / 2 + pad];
+    };
+    const placed = [];
+    const free = (r) => !placed.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]);
+    for (const o of [...(this.commentsG?.children || []), ...this.overlay.children]) {
+      const r = o.element && rect(o);
+      if (r) placed.push(r);
+    }
+    const order = [...marks].sort(
+      (a, b) =>
+        b.element.classList.contains("hi") - a.element.classList.contains("hi") ||
+        (area.get(b.element.dataset.id) || 0) - (area.get(a.element.dataset.id) || 0),
+    );
+    for (const o of order) {
+      const r = rect(o);
+      const show = !r || o.element.classList.contains("hi") || free(r);
+      if (r && show) placed.push(r);
+      o.element.classList.toggle("mk-off", !show);
+    }
   }
   visible() {
     // only draw when on screen (saves the GPU when several viewers exist)
@@ -274,10 +367,33 @@ export class Viewer {
     const bb = new THREE.Box3().setFromObject(this.model || this.world);
     bb.getCenter(this.centre);
     this.radius = Math.max(5, bb.getSize(new THREE.Vector3()).length() / 2);
+    this._ground(bb);
     this.buildParts();
     this.setView("iso");
   }
+  /** A soft shadow under the PCB, facing up (so it is invisible from below). */
+  _ground(bb) {
+    if (this.groundMesh) {
+      this.scene.remove(this.groundMesh);
+      this.groundMesh.geometry.dispose();
+    }
+    const up = this.up(),
+      size = bb.getSize(new THREE.Vector3()).toArray(),
+      a = up.toArray().map(Math.abs),
+      k = a.indexOf(Math.max(...a)); // the axis the PCB faces
+    const [gw, gl] = k === 0 ? [size[2], size[1]] : k === 1 ? [size[0], size[2]] : [size[0], size[1]];
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(gw * 1.35, gl * 1.35),
+      new THREE.MeshBasicMaterial({ map: contactShadow(), transparent: true, depthWrite: false, toneMapped: false }),
+    );
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), up);
+    mesh.position.copy(this.centre).addScaledVector(up, -(size[k] / 2 + this.radius * 0.01));
+    mesh.renderOrder = -1;
+    this.scene.add(mesh);
+    this.groundMesh = mesh;
+  }
   buildParts() {
+    this._areaById = null; // part sizes for label priority, rebuilt on the next declutter
     clear(this.picks);
     clear(this.typesG);
     if (!this.data) return;

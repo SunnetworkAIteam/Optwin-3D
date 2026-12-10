@@ -43,7 +43,7 @@ export async function showDetail(id, { orbit = false } = {}) {
   try {
     page = await api(`/api/boards/${S.current}/parts/${id}/page`);
   } catch (e) {
-    $("#d-title").innerHTML = `<h3>#${id} <small>could not load this part: ${esc(e.message)}</small></h3>`;
+    $("#d-title").innerHTML = `<h3>#${id} <small>Couldn't load this component: ${esc(e.message)}</small></h3>`;
     return;
   }
   if (S.wantDetail !== want) return; // another part was clicked meanwhile
@@ -71,8 +71,8 @@ function drawHead() {
   $("#d-title").innerHTML =
     `<h3>#${d.id} ${esc(d.ref || "")} ${esc(d.name)}</h3><small>${esc(d.type)}${d.role ? ", " + esc(d.role) : ""}</small>`;
   const i = d.ids.indexOf(d.id);
-  $("#d-prev").title = `Previous part (${i + 1} of ${d.ids.length})`;
-  $("#d-next").title = `Next part (${i + 1} of ${d.ids.length})`;
+  $("#d-prev").title = `Previous component (${i + 1} of ${d.ids.length})`;
+  $("#d-next").title = `Next component (${i + 1} of ${d.ids.length})`;
   const h = ph.health?.score;
   $("#d-stats").innerHTML = `
     <div><b>${num(d.size[0], 1)} × ${num(d.size[1], 1)}</b><span>mm footprint</span></div>
@@ -93,10 +93,10 @@ function drawVisual() {
   fig.classList.toggle("hidden", !d.has_crop);
   if (!d.has_crop) return;
   showPhoto(true);
-  const px = photo.part_px ? `${photo.part_px[0]} × ${photo.part_px[1]} px in the board photo` : "";
+  const px = photo.part_px ? `${photo.part_px[0]} × ${photo.part_px[1]} px in the PCB capture` : "";
   $("#d-photo figcaption").innerHTML = sharp
-    ? `Inside the gold frame. ${esc(px)}. Enhanced for viewing; measurements use the original.`
-    : `Inside the gold frame. It covers only ${esc(px)}, so detail is limited even after enhancing. A closer photo of this area gives a sharp view.`;
+    ? `Component shown inside the gold frame. ${esc(px)}. Enhanced for viewing; measurements use the original.`
+    : `Component shown inside the gold frame. It covers only ${esc(px)}, so detail is limited even after enhancement. A closer capture of this area gives a sharper view.`;
 }
 function showPhoto(enhanced) {
   const url = `/api/boards/${S.current}/parts/${d.id}/crop.jpg?context=1${enhanced ? "&enhanced=1" : ""}`;
@@ -104,8 +104,8 @@ function showPhoto(enhanced) {
   fig.classList.add("loading");
   $("#d-photo img").onload = () => fig.classList.remove("loading");
   $("#d-photo img").src = url;
-  $("#d-photo-tag").textContent = enhanced ? "Enhanced photo" : "Original photo";
-  $("#d-photo-swap").textContent = enhanced ? "Show original" : "Show enhanced";
+  $("#d-photo-tag").textContent = enhanced ? "Enhanced view" : "Original view";
+  $("#d-photo-swap").textContent = enhanced ? "View original" : "View enhanced";
   $("#d-photo-swap").dataset.enhanced = enhanced ? "1" : "";
 }
 $("#d-photo-swap").onclick = (e) => d && showPhoto(!e.target.dataset.enhanced);
@@ -126,10 +126,10 @@ function drawTab() {
   if (itab === "actions") body.innerHTML = actionsTab();
   if (itab === "comments") body.innerHTML = partCommentsHtml(d.id);
   if (itab === "fit")
-    loadInto("fits", `/api/boards/${S.current}/parts/${d.id}/fits`, fitsCard, "Measuring the room around it…");
+    loadInto("fits", `/api/boards/${S.current}/parts/${d.id}/fits`, fitsCard, "Calculating surrounding clearance…");
   if (itab === "alts") {
-    if (!d.alternatives) body.innerHTML = '<p class="note">No alternatives in the catalog for this part type.</p>';
-    else loadInto("alts", `/api/boards/${S.current}/parts/${d.id}/alternatives`, altsCard, "Checking alternatives…");
+    if (!d.alternatives) body.innerHTML = '<p class="note">No alternatives in the catalog for this component type.</p>';
+    else loadInto("alts", `/api/boards/${S.current}/parts/${d.id}/alternatives`, altsCard, "Finding alternatives…");
   }
   wire();
 }
@@ -167,7 +167,7 @@ async function loadInto(key, url, render, waiting) {
     }
   }
   if (!d || d.id !== id || (itab !== key && !(key === "fits" && itab === "fit"))) return;
-  body.innerHTML = render(lazy[key]) || '<p class="note">Nothing to show.</p>';
+  body.innerHTML = render(lazy[key]) || '<p class="note">No data available.</p>';
   wire();
 }
 
@@ -189,20 +189,20 @@ function bomTab() {
     `<div class="field"><label for="ib-${k}">${label}</label><input id="ib-${k}" data-k="${k}" value="${esc(value ?? "")}"></div>`;
   return `<section class="card"><h3>BOM fields</h3>
     ${field("mpn", "Part number", b.mpn)}${field("manufacturer", "Manufacturer", b.manufacturer)}${field("notes", "Notes", b.notes)}
-    <p class="note">Changes save when you leave a field and show on the BOM page.</p></section>`;
+    <p class="note">Changes are saved automatically and reflected on the BOM page.</p></section>`;
 }
 
 function actionsTab() {
   const editable = S.data.has_photo;
-  return `<section class="card"><h3>Do something with this part</h3><div class="acts">
-      <button class="btn sm" data-a="spots">Show where else it fits</button>
-      ${viewer.mode === "orbit" ? `<button class="btn sm" data-a="walk">Walk to it</button>` : ""}
-      <button class="btn sm" data-a="focus">Zoom to it</button>
+  return `<section class="card"><h3>Component actions</h3><div class="acts">
+      <button class="btn sm" data-a="spots">Show alternative placements</button>
+      ${viewer.mode === "orbit" ? `<button class="btn sm" data-a="walk">Walk to component</button>` : ""}
+      <button class="btn sm" data-a="focus">Zoom to component</button>
       <button class="btn sm" data-q="Replace #${d.id} with ">Replace…</button>
       <button class="btn sm" data-q="Make #${d.id} 30% smaller" data-send>30% smaller</button>
       <button class="btn sm" data-q="Move #${d.id}" data-send>Move</button>
       <button class="btn sm" data-a="rename">Rename or change type</button>
-      <button class="btn sm" data-look>Ask AI to look closer</button>
+      <button class="btn sm" data-look>Request AI close-up analysis</button>
       ${editable ? `<button class="btn sm danger" data-a="delete">Delete</button>` : ""}
     </div><div id="d-form"></div></section>`;
 }
@@ -220,7 +220,7 @@ function wire() {
             json: { field: inp.dataset.k, value: inp.value },
           });
           d.bom[inp.dataset.k] = inp.value;
-          toast("Saved");
+          toast("Component updated");
         } catch (e) {
           toast(e.message);
         }
@@ -244,14 +244,14 @@ function wire() {
   $$("[data-a=spots]", body).forEach(
     (b) =>
       (b.onclick = async () => {
-        showBusy("Finding every place this part fits");
+        showBusy("Finding all compatible placements…");
         try {
           const f = lazy.fits || (lazy.fits = await api(`/api/boards/${S.current}/parts/${d.id}/fits`));
           viewer.clearIsolate();
           viewer.apply({ highlight: [d.id], options: [] });
           viewer.showSpots(f.spots);
           toast(
-            f.spots.length ? `${f.spots.length} places fit: green is the best` : "No other place on the board fits it",
+            f.spots.length ? `${f.spots.length} compatible placements found; green is optimal` : "No other location on this PCB can fit this component",
           );
         } catch (e) {
           toast(e.message);
@@ -272,14 +272,14 @@ function wire() {
   $("[data-a=delete]", body)?.addEventListener("click", async (e) => {
     if (!e.target.dataset.armed) {
       e.target.dataset.armed = 1;
-      e.target.textContent = "Click again to delete";
+      e.target.textContent = "Click again to confirm";
       return;
     }
-    showBusy("Deleting and rebuilding…");
+    showBusy("Deleting and regenerating the twin…");
     await api(`/api/boards/${S.current}/edit`, { json: { ops: [{ op: "delete", id: d.id }] } });
     closeDetail();
     await selectBoard(S.current, true, true);
-    toast("Part deleted");
+    toast("Component deleted");
   });
   $("[data-a=rename]", body)?.addEventListener("click", async () => {
     if (!Object.keys(S.lib).length) S.lib = await api("/api/library");
@@ -298,7 +298,7 @@ function wire() {
       });
       await selectBoard(S.current, true, true);
       showDetail(d.id);
-      toast("Saved. Heat and BOM are updated.");
+      toast("Changes saved. Thermal map and BOM updated.");
     };
   });
 }
@@ -331,7 +331,7 @@ $("#d-ask").onsubmit = async (e) => {
   $("#d-q").value = "";
   try {
     const r = await api("/api/chat", { json: { message: q, session: session.id, board: S.current, part: d.id } });
-    out.innerHTML = `<button class="icon-btn" aria-label="Hide the answer" data-hide>✕</button><p class="q">${esc(q)}</p>${marked.parse(r.text || "")}`;
+    out.innerHTML = `<button class="icon-btn" aria-label="Hide answer" data-hide>✕</button><p class="q">${esc(q)}</p>${marked.parse(r.text || "")}`;
     $("[data-hide]", out).onclick = () => out.remove();
   } catch (err) {
     out.innerHTML = `<p class="note">${esc(err.message)}</p>`;

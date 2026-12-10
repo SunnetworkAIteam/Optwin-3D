@@ -39,7 +39,7 @@ function drawBom() {
     (r) => !f || [r.ref, r.name, r.type, r.side, r.source].join(" ").toLowerCase().includes(f),
   );
   $("#bom-table").innerHTML =
-    `<h4 class="sec">${rows.length} of ${S.bom.rows.length} items</h4><table class="tbl"><tr><th>#</th><th>Ref</th><th>Name / type</th><th>W×L×H mm</th><th>°C</th><th>Source</th></tr>` +
+    `<h4 class="sec">${rows.length} of ${S.bom.rows.length} components</h4><table class="tbl"><tr><th>#</th><th>Ref</th><th>Name / type</th><th>W×L×H mm</th><th>°C</th><th>Source</th></tr>` +
     rows
       .map(
         (

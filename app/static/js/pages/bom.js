@@ -22,7 +22,7 @@ const COLS = [
   ["name", "Name / type", "wrap", "Identity"],
   ["value", "Value", "edit", "Identity"],
   ["mpn", "Part number", "edit", "Identity"],
-  ["manufacturer", "Maker", "edit", "Identity"],
+  ["manufacturer", "Manufacturer", "edit", "Identity"],
   ["description", "Description", "wrap", "Identity"],
   ["confidence", "Confidence", "num", "Identity"],
   ["package", "Package", "edit", "Package"],
@@ -50,7 +50,7 @@ const GCOLS = [
   ["type", "Type", "", "Identity"],
   ["value", "Value", "", "Identity"],
   ["mpn", "Part number", "", "Identity"],
-  ["manufacturer", "Maker", "", "Identity"],
+  ["manufacturer", "Manufacturer", "", "Identity"],
   ["description", "Description", "wrap", "Identity"],
   ["package", "Package", "", "Package"],
   ["mounting", "Mounting", "", "Package"],
@@ -75,7 +75,7 @@ function cell(r, [k, , cls = ""]) {
     const tip = mine
       ? "Your price"
       : r.cost_source
-        ? "Typical price for this part type; type a real price to replace it"
+        ? "Typical price for this component type. Enter the actual price to replace it."
         : "No price yet";
     return `<td class="num"><input class="edit-cell money${mine ? " mine" : r.cost_source ? " est" : ""}" data-k="unit_cost" type="number" min="0" step="any" value="${r.unit_cost == null ? "" : price(r.unit_cost)}" title="${tip}" aria-label="unit cost in US dollars"></td>`;
   }
@@ -84,7 +84,7 @@ function cell(r, [k, , cls = ""]) {
   if (k === "confidence") {
     if (r.confidence == null) return `<td class="num note" title="${esc(r.source || "")}">–</td>`;
     const c = Math.round(r.confidence * 100);
-    return `<td class="num" title="How sure the AI is about this part (${esc(r.source || "")})"><span class="conf"><i class="${c >= 75 ? "hi" : c >= 50 ? "mid" : "lo"}" style="width:${c}%"></i></span>${c}%</td>`;
+    return `<td class="num" title="AI confidence in this identification (${esc(r.source || "")})"><span class="conf"><i class="${c >= 75 ? "hi" : c >= 50 ? "mid" : "lo"}" style="width:${c}%"></i></span>${c}%</td>`;
   }
   if (k === "dims") return `<td class="num">${num(r.w_mm)} × ${num(r.l_mm)} × ${num(r.h_mm)}</td>`;
   if (k === "health")
@@ -183,14 +183,14 @@ function drawTable() {
     (inp) =>
       (inp.onchange = async () => {
         const id = inp.closest("tr").dataset.id;
-        if (!id) return toast("This line is listed in the file but not on this PCB, so it cannot be edited");
+        if (!id) return toast("This line exists in the imported file but not on this PCB, so it can't be edited");
         try {
           await api(`/api/boards/${board}/bom-page/${id}`, {
             method: "PATCH",
             json: { field: inp.dataset.k, value: inp.value },
           });
           await load();
-          toast("Saved");
+          toast("BOM line updated");
         } catch (e) {
           toast(e.message);
         }
@@ -203,34 +203,34 @@ function head() {
   return `<div class="page-head"><div><h1>Bill of materials</h1></div>
       <div class="acts" style="margin:0">
         <a class="btn" href="/api/boards/${board}/bom-page/export/xlsx" title="BOM, grouped lines, zones and summary sheets">Excel</a><a class="btn" href="/api/boards/${board}/bom-page/export/${groupedView ? "grouped" : "csv"}">CSV</a>
-        <a class="btn" href="/api/boards/${board}/bom-page/export/cpl" title="Positions for assembly machines and KiCad">Pick and place</a>
-        <a class="btn" href="/api/boards/${board}/bom-page/export/json" title="The whole PCB as JSON">JSON</a>
-        <a class="btn" href="/api/boards/${board}/report" target="_blank" rel="noopener" title="A printable report: overview, functions, BOM with cost, heat, flags and comments">Report (PDF)</a>
-        <label class="btn primary" title="CSV with Ref plus any of MPN, Manufacturer, Value, Package, Mounting, Pins, Rotation, Unit cost, Notes, Qty">Import part list<input type="file" id="bp-import" accept=".csv" hidden></label>
+        <a class="btn" href="/api/boards/${board}/bom-page/export/cpl" title="Component positions for pick-and-place machines and KiCad">Pick and place</a>
+        <a class="btn" href="/api/boards/${board}/bom-page/export/json" title="Complete PCB data as JSON">JSON</a>
+        <a class="btn" href="/api/boards/${board}/report" target="_blank" rel="noopener" title="Printable report: overview, functions, costed BOM, thermal data, flags and comments">Report (PDF)</a>
+        <label class="btn primary" title="CSV with Ref plus any of MPN, Manufacturer, Value, Package, Mounting, Pins, Rotation, Unit cost, Notes, Qty">Import BOM (CSV)<input type="file" id="bp-import" accept=".csv" hidden></label>
       </div></div>
     <div class="kpis">
-      <div class="kpi"><b>${s.parts}</b><span>parts in ${s.types} types</span></div>
-      <div class="kpi"><b>${pct(s.identified_share)}</b><span>with a part number</span></div>
-      <div class="kpi" title="Sum of unit cost × quantity. Typical estimates are used until you enter real prices."><b>${s.total_cost != null ? money(s.total_cost) : "–"}</b><span>total parts cost${s.priced_by_you ? `, ${s.priced_by_you} priced by you` : ", estimated"}</span></div>
-      <div class="kpi"><b>${num(s.total_heat_w)} W</b><span>total heat</span></div>
-      <div class="kpi"><b style="color:${s.at_risk ? "var(--fail)" : "var(--ok)"}">${s.at_risk}</b><span>parts flagged (${esc(s.risk_level)})</span></div>
+      <div class="kpi"><b>${s.parts}</b><span>components across ${s.types} types</span></div>
+      <div class="kpi"><b>${pct(s.identified_share)}</b><span>with a part number assigned</span></div>
+      <div class="kpi" title="Sum of unit cost × quantity. Typical estimates are used until you enter actual prices."><b>${s.total_cost != null ? money(s.total_cost) : "–"}</b><span>total component cost${s.priced_by_you ? `, ${s.priced_by_you} with actual prices` : " (estimated)"}</span></div>
+      <div class="kpi"><b>${num(s.total_heat_w)} W</b><span>total thermal load</span></div>
+      <div class="kpi"><b style="color:${s.at_risk ? "var(--fail)" : "var(--ok)"}">${s.at_risk}</b><span>components flagged (${esc(s.risk_level)})</span></div>
     </div>
     <div class="bp-split">
       <section class="card bp-totals-card">
         <div class="bp-totals-head"><h4 class="sec">Totals</h4>
-          <div class="seg" id="bp-by" role="tablist"><button data-by="function" class="${totalsBy === "function" ? "on" : ""}">By function</button><button data-by="zone" class="${totalsBy === "zone" ? "on" : ""}">By board zone</button></div></div>
+          <div class="seg" id="bp-by" role="tablist"><button data-by="function" class="${totalsBy === "function" ? "on" : ""}">By function</button><button data-by="zone" class="${totalsBy === "zone" ? "on" : ""}">By PCB zone</button></div></div>
         <div id="bp-totals"></div>
       </section>
       <section class="card bp-map-card">
-        <div class="bp-totals-head"><h4 class="sec">On the board</h4><span class="note" id="bp-map-tip">Point at a line to find its part; click a part to find its line.</span></div>
+        <div class="bp-totals-head"><h4 class="sec">On the PCB</h4><span class="note" id="bp-map-tip">Hover over a line to locate its component; click a component to jump to its line.</span></div>
         <div class="bp-map" id="bp-map"></div>
       </section>
     </div>
     <section class="card bp-versions" id="bp-versions"></section>
     <div class="bom-tools">
-      <input type="search" id="bp-filter" placeholder="Find a part, number or maker" aria-label="Find in the BOM">
-      <select id="bp-only" aria-label="Show"><option value="all">All lines</option><option value="risk">Flagged parts</option><option value="unnamed">Parts without a part number</option><option value="comments">Parts with open comments</option></select>
-      <label class="switch"><input type="checkbox" id="bp-group" ${groupedView ? "checked" : ""}><span>Group identical parts</span></label>
+      <input type="search" id="bp-filter" placeholder="Search by component, part number or manufacturer" aria-label="Find in the BOM">
+      <select id="bp-only" aria-label="Show"><option value="all">All lines</option><option value="risk">Flagged components</option><option value="unnamed">Missing part number</option><option value="comments">With open comments</option></select>
+      <label class="switch"><input type="checkbox" id="bp-group" ${groupedView ? "checked" : ""}><span>Group identical components</span></label>
       <span class="note" id="bp-count"></span>
     </div>
     <div class="bom-scroll" id="bp-table"></div>`;
@@ -263,7 +263,7 @@ function drawTotals() {
   }
   const most = Math.max(1, ...s.functions.map((f) => f.parts));
   $("#bp-totals").innerHTML =
-    `<table class="fn-tbl"><tr><th>Function</th><th class="num">Parts</th><th class="num">Heat</th><th class="num">Est. cost</th></tr>${s.functions
+    `<table class="fn-tbl"><tr><th>Function</th><th class="num">Components</th><th class="num">Heat</th><th class="num">Est. cost</th></tr>${s.functions
       .map(
         (
           f,
@@ -329,7 +329,7 @@ async function load() {
     const id = e.target.closest("rect[data-id]")?.dataset.id;
     if (!id) return;
     const tr = $$("#bp-table tr[data-ids]").find((t) => t.dataset.ids.split(",").includes(id));
-    if (!tr) return toast("That part is hidden by the current filter");
+    if (!tr) return toast("This component is hidden by the active filter");
     tr.scrollIntoView({ block: "center", behavior: "smooth" });
     tr.classList.add("flash");
     setTimeout(() => tr.classList.remove("flash"), 1600);
@@ -352,7 +352,7 @@ async function load() {
     try {
       const r = await api(`/api/boards/${board}/bom-page/import`, { method: "POST", body: fd });
       toast(
-        `Imported ${r.applied} values${r.unmatched.length ? `; ${r.unmatched.length} references are not on this PCB` : ""}`,
+        `Imported ${r.applied} values${r.unmatched.length ? `; ${r.unmatched.length} references not found on this PCB` : ""}`,
         5000,
       );
       load();
@@ -371,10 +371,10 @@ onPage("bom", async ({ board: bid }) => {
   const b = S.boards.find((x) => x.id === board);
   $("#board-select").value = board;
   crumbs([["Workspace", "#/boards"], [b?.name || "PCB", `#/twin/${board}`], ["BOM"]]);
-  root.innerHTML = '<p class="note">Loading the BOM…</p>';
+  root.innerHTML = '<p class="note">Loading BOM…</p>';
   try {
     await load();
   } catch (e) {
-    root.innerHTML = `<p class="note">Could not load the BOM: ${esc(e.message)}</p>`;
+    root.innerHTML = `<p class="note">Couldn't load the BOM: ${esc(e.message)}</p>`;
   }
 });

@@ -117,7 +117,7 @@ def _fmt_result(res, title=None):
                     f"**{p['rank']}**: x {p['x_mm']}, y {p['y_mm']} mm (~{p['temp_after_c']:.0f} °C)" for p in opts[1:]
                 )
             )
-        L.append('\n*Options are drawn on the 3D board. Say "apply option 1" to add it to the model as a new version.*')
+        L.append('\n*Options are shown on the twin. Say "apply option 1" to save it to the model as a new version.*')
     if res.get("spots"):
         L += ["", "| Spot | Size (mm) | °C | What fits |", "|---|---|---|---|"]
         L += [
@@ -151,7 +151,7 @@ def t_list_boards(s, **_):
     bs = store.list_boards()
     if not bs:
         return dict(
-            text="No PCBs yet. Drop a board photo, or add a 3D model or scan (GLB, STEP, OBJ, STL, PLY or E57), in the Workspace."
+            text="No PCBs yet. Import a capture, CAD model or 3D scan (GLB, STEP, OBJ, STL, PLY or E57) from the Workspace to begin."
         )
     L = ["| PCB | Name | Status | Parts | Free | Hottest |", "|---|---|---|---|---|---|"]
     k = 0
@@ -185,7 +185,7 @@ def t_get_bom(s, board=None, part_type=None, **_):
     """Tool: the board's parts list (BOM), optionally only one part type."""
     bid = resolve_board(board, s)
     if not bid:
-        return dict(text="Add a PCB first: drop a board photo in the Workspace.")
+        return dict(text="No PCBs yet. Import one from the Workspace to begin.")
     s["board"] = bid
     rows = service.bom(bid)
     if part_type:
@@ -237,7 +237,7 @@ def t_what_if(s, question, board=None, **_):
     """Tool: answer a free-text layout question (add / move / resize / remove a part) with checked options."""
     bid = resolve_board(board, s)
     if not bid:
-        return dict(text="Add a PCB first: drop a board photo in the Workspace.")
+        return dict(text="No PCBs yet. Import one from the Workspace to begin.")
     s["board"] = bid
     res, L = service.what_if(bid, question)
     act = res["action"]
@@ -365,7 +365,7 @@ def t_riser(s, board=None, width_mm=6.35, height_mm=6.35, apply=False, **_):
         s["board"] = nb
         return dict(
             text=f"Adding a {float(width_mm or 6.35):g} mm riser to {_label(bid)}. The new version is being analysed now "
-            f'(it appears in the board list; then ask "compare" to see before vs after).',
+            f'(it appears in your PCB list; then ask "compare" to see the before and after).',
             viewer=dict(board=nb, pending=True, highlight=[], options=[]),
         )
     res, _L = service.riser_check(bid, float(width_mm or 6.35))
@@ -468,7 +468,7 @@ def t_look(s, question, board=None, part=None, **_):
     try:
         ans = service.look(bid, question, cid)
     except Exception as e:
-        return dict(text=f"I can't look at the image right now ({e}).")
+        return dict(text=f"Close-up analysis is unavailable right now ({e}).")
     return dict(text=ans, viewer=_viewer(bid, highlight=[cid] if cid else []))
 
 
@@ -476,11 +476,11 @@ def t_board_size(s, w_mm, l_mm, board=None, **_):
     """Tool: set a photo board's real size in mm and re-measure every part."""
     bid = resolve_board(board, s)
     if not service.detections(bid):
-        return dict(text="This PCB came from a 3D file, so its size is already measured in mm.")
+        return dict(text="This PCB was imported from a 3D model, so its dimensions are already exact.")
     sm = service.edit_parts(bid, [dict(op="board_size", w_mm=w_mm, l_mm=l_mm)])
     return dict(
-        text=f"Board size set to {float(w_mm):g} × {float(l_mm):g} mm. Every part is re-measured: {sm['components']} parts, "
-        f"{sm['free_pct']}% free.",
+        text=f"PCB size set to {float(w_mm):g} × {float(l_mm):g} mm. All components re-measured: {sm['components']} components, "
+        f"{sm['free_pct']}% available area.",
         viewer=dict(board=bid, reload=True, highlight=[], options=[]),
     )
 
@@ -490,7 +490,7 @@ def t_delete(s, part, board=None, **_):
     bid = resolve_board(board, s)
     cid = resolve_part(bid, part)
     if not cid or not service.detections(bid):
-        return dict(text="I can only delete parts on PCBs made from a photo (3D files are measured directly).")
+        return dict(text="Components can only be deleted on PCBs imported from a 2D capture (3D models are measured directly).")
     service.edit_parts(bid, [dict(op="delete", id=cid)])
     return dict(
         text=f"Deleted #{cid}. The 3D model and analysis are updated.",
@@ -731,8 +731,9 @@ SYSTEM = (
     "catalog values are typical estimates; say so when it matters. Keep tables from the tools when they help. "
     "Context.selected_part is the part the user has selected on the twin ('this part'); mention parts as '#id' so the "
     "twin can fly to them. For opinions across fields (heat, cost, manufacturing, reliability) use expert_panel. "
-    "Wording: call an uploaded board a 'PCB' (\"this PCB\", \"your PCBs\"); say 'board' only for the physical object "
-    "(the board photo, the board edge, the board surface). Use American English."
+    "Wording: always call an uploaded board a 'PCB' (\"this PCB\", \"your PCBs\", \"the PCB edge\") and a part a "
+    "'component'. Never use the words 'board', 'photo' or 'image' in replies; say 'PCB' and 'capture' instead. Use a "
+    "professional, concise tone and American English."
 )
 
 COMPARE_SYSTEM = (

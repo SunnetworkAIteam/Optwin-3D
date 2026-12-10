@@ -42,7 +42,7 @@ logger = logging.getLogger(__name__)
 PHOTO_EXT = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff"}
 CATALOG_BUILTIN = config.SKU_CATALOG_FILE
 STEPS = 8  # progress steps shown in the UI for one analysis
-DEMO_BOARD_NAME = "Demo ATX board (stand-in AI)"
+DEMO_BOARD_NAME = "Sample ATX motherboard (built-in AI)"
 CROP_MIN_SIDE_PX = 360  # part close-ups are enlarged to at least this size
 
 _pool = ThreadPoolExecutor(max_workers=config.app_config().workers)
@@ -92,7 +92,7 @@ def _run_photo(bid: str, board: dict, folder: str, prog) -> dict:
     from l3d.photo import recon, vision
 
     cfg = config.app_config()
-    prog(1, "reading the photo")
+    prog(1, "Reading the capture")
     img = Image.open(board["file"])
     img.load()
     demo = board.get("note") == "demo"  # built-in demo: stand-in model, no API cost
@@ -102,20 +102,20 @@ def _run_photo(bid: str, board: dict, folder: str, prog) -> dict:
     if demo:  # a re-run of the demo uses another random seed, so the two runs differ like two real models would
         _ensure_demo_stand_in(seed=7 if not board.get("run_of") else sum(map(ord, bid)) % 997)
     store.set_board_model(bid, m_det)
-    prog(2, f"checking the board ({m_check})")
+    prog(2, f"Validating the PCB ({m_check})")
     check = vision.check_board(img, m_check)
     if check.get("error"):
-        check = {"note": "board check skipped: " + check["error"][:120]}
+        check = {"note": "PCB validation skipped: " + check["error"][:120]}
     elif check.get("is_board") is False:
-        raise modelio.NotABoard(check.get("reason") or "the AI says this photo is not a circuit board")
+        raise modelio.NotABoard(check.get("reason") or "the AI could not identify a PCB in this capture")
 
     def detect_progress(done: int, total: int) -> None:
         """Progress callback for the detection passes."""
-        prog(3, f"finding parts: AI look {done} of {total} ({m_det})")
+        prog(3, f"Detecting components: AI pass {done} of {total} ({m_det})")
 
     def verify_progress(done: int, total: int) -> None:
         """Progress callback for the close-up check."""
-        prog(4, f"close-up check of uncertain parts: sheet {done} of {total}")
+        prog(4, f"Verifying low-confidence components: batch {done} of {total}")
 
     det = vision.analyze(
         img,
@@ -130,8 +130,8 @@ def _run_photo(bid: str, board: dict, folder: str, prog) -> dict:
     )
     det.pop("image", None)
     if not det["parts"]:
-        raise modelio.NotABoard("No parts were found in the photo.")
-    prog(6, f"building the 3D board from {len(det['parts'])} parts")
+        raise modelio.NotABoard("No components were detected in the capture.")
+    prog(6, f"Generating the digital twin from {len(det['parts'])} components")
     return recon.build(img, det, check, folder, LIB, RULES, name=board["name"])
 
 
@@ -154,9 +154,9 @@ def _run(bid: str) -> None:
         store.save_parts(bid, bom_mod.rows(analysis(bid)))
         _version(bid, "Re-run" if board.get("run_of") else "Measured")
         store.set_analysis_seconds(bid, time.time() - started)
-        store.set_status(bid, "ready", STEPS, f"{summary['components']} parts found", summary=summary)
+        store.set_status(bid, "ready", STEPS, f"{summary['components']} components detected", summary=summary)
     except modelio.NotABoard as e:
-        store.set_status(bid, "rejected", 0, f"Not a circuit board: {e}")
+        store.set_status(bid, "rejected", 0, f"Not recognized as a PCB: {e}")
     except Exception as e:
         logger.exception("analysis of board %s failed", bid)
         store.set_status(bid, "failed", 0, f"{type(e).__name__}: {e}"[:400])
@@ -198,7 +198,7 @@ def add_demo_board() -> str:
     path, truth = copy_demo_photo(tempfile.mkdtemp())
     _ensure_demo_stand_in()
     bid = store.new_board(DEMO_BOARD_NAME, path, note="demo", model="fake")
-    accuracy.save_truth(bid, truth, source="demo board (known layout)")
+    accuracy.save_truth(bid, truth, source="sample PCB (known layout)")
     _pool.submit(_run, bid)
     return bid
 
@@ -609,7 +609,7 @@ def add_part(path: str, name: str | None = None) -> tuple[str, dict]:
     """Measure an uploaded single-part 3D model and store it. Returns ``(part id, measurements)``."""
     if is_photo(path):
         raise ValueError(
-            "A single part needs its 3D model (GLB/STEP/OBJ/STL). For a photo, add the part on the board's photo instead."
+            "A single component requires a 3D model (GLB, STEP, OBJ or STL). For a 2D capture, add the component in Capture & edit instead."
         )
     info = modelio.measure_part(path, LIB)
     if name:
@@ -869,7 +869,7 @@ def metrics() -> dict:
         boards.append(
             dict(
                 board=r["board"],
-                name=r["name"] or "(deleted board)",
+                name=store.display_name(r["name"]) if r["name"] else "(deleted PCB)",
                 analysis_sec=r["analysis_sec"],
                 named_parts=named,
                 cost_per_named_part_usd=_per(usage["cost_usd"], named),

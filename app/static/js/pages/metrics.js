@@ -10,7 +10,7 @@ const SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"
 const METRICS = {
   f1: { label: "Accuracy (F1)", get: (r) => r.accuracy?.f1, fmt: pct, max: 1 },
   confidence: { label: "Average confidence", get: (r) => r.quality.avg_confidence, fmt: pct, max: 1 },
-  parts: { label: "Parts found", get: (r) => r.quality.parts, fmt: (v) => num(v, 0) },
+  parts: { label: "Components detected", get: (r) => r.quality.parts, fmt: (v) => num(v, 0) },
   cost: { label: "AI cost per run", get: (r) => r.cost_usd, fmt: money },
   time: { label: "Analysis time", get: (r) => r.analysis_sec, fmt: secs },
 };
@@ -64,18 +64,18 @@ function render() {
   const m = state.month;
   const month = m
     ? `<section class="card mt-month"><div class="mt-month-h"><h3>This month</h3><span>${esc(m.label)}</span></div><div class="mt-stats">
-        <div><b>${num(m.boards, 0)}</b><span>PCBs</span></div><div><b>${num(m.parts, 0)}</b><span>parts measured</span></div>
-        <div><b>${m.coverage != null ? `${Math.round(m.coverage * 100)}%` : "–"}</b><span>avg. coverage</span></div>
+        <div><b>${num(m.boards, 0)}</b><span>PCBs</span></div><div><b>${num(m.parts, 0)}</b><span>Components analyzed</span></div>
+        <div><b>${m.coverage != null ? `${Math.round(m.coverage * 100)}%` : "–"}</b><span>Avg. detection coverage</span></div>
         <div><b>$${m.ai_cost.toFixed(2)}</b><span>AI spend</span></div></div></section>`
     : "";
   root.innerHTML = `
     <div class="page-head"><div><h1>Metrics</h1>
       </div></div>${month}    <div class="kpis">
-      <div class="kpi"><b>${runs.length}</b><span>analyzed runs</span></div>
-      <div class="kpi"><b>${money(t.cost_usd)}</b><span>total AI cost</span></div>
-      <div class="kpi"><b>${money(usage.avg_cost_per_board_usd)}</b><span>average cost per PCB</span></div>
-      <div class="kpi"><b>${pct(t.cache_hit_rate)}</b><span>calls answered from cache</span></div>
-      <div class="kpi"><b style="color:${t.errors ? "var(--fail)" : "inherit"}">${pct(t.error_rate)}</b><span>failed calls (${t.retries} retries)</span></div>
+      <div class="kpi"><b>${runs.length}</b><span>Analysis runs</span></div>
+      <div class="kpi"><b>${money(t.cost_usd)}</b><span>Total AI cost</span></div>
+      <div class="kpi"><b>${money(usage.avg_cost_per_board_usd)}</b><span>Average cost per PCB</span></div>
+      <div class="kpi"><b>${pct(t.cache_hit_rate)}</b><span>Cache hit rate</span></div>
+      <div class="kpi"><b style="color:${t.errors ? "var(--fail)" : "inherit"}">${pct(t.error_rate)}</b><span>Failure rate (${t.retries} retries)</span></div>
     </div>
     <section class="card" style="margin-top:16px">
       <div class="row" style="justify-content:space-between"><h3>Runs over time</h3>
@@ -85,11 +85,11 @@ function render() {
       ${chart(runs, modelNames, state.metric)}
     </section>
     <section class="card" style="margin-top:16px"><h3>By model</h3><div class="tblwrap" style="margin-top:8px"><table class="tbl">
-      <tr><th>Model</th><th class="num">Runs</th><th class="num">Parts found</th><th class="num">Confidence</th><th class="num">Coverage</th><th class="num">Accuracy (F1)</th><th class="num">Cost per run</th><th class="num">Time per run</th></tr>
+      <tr><th>Model</th><th class="num">Runs</th><th class="num">Components detected</th><th class="num">Confidence</th><th class="num">Coverage</th><th class="num">Accuracy (F1)</th><th class="num">Cost per run</th><th class="num">Time per run</th></tr>
       ${models.map((m) => `<tr><td>${esc(m.model)}</td><td class="num">${m.runs}</td><td class="num">${num(m.avg_parts, 0)}</td><td class="num">${pct(m.avg_confidence)}</td><td class="num">${pct(m.avg_coverage)}</td><td class="num">${pct(m.avg_f1)}</td><td class="num">${money(m.avg_cost_usd)}</td><td class="num">${secs(m.avg_sec)}</td></tr>`).join("")}
-    </table></div><p class="note">Accuracy appears for PCBs with an answer key (the demo has one; save your own in Photo &amp; edit).</p></section>
-    <section class="card" style="margin-top:16px"><h3>Every run</h3><div class="tblwrap" style="margin-top:8px;max-height:420px"><table class="tbl">
-      <tr><th>PCB</th><th>Model</th><th>When</th><th class="num">Parts</th><th class="num">Confidence</th><th class="num">F1</th><th class="num">Cost</th><th class="num">Time</th><th></th></tr>
+    </table></div><p class="note">Accuracy is shown for PCBs with ground truth (the sample project includes one; set your own in Capture &amp; edit).</p></section>
+    <section class="card" style="margin-top:16px"><h3>All runs</h3><div class="tblwrap" style="margin-top:8px;max-height:420px"><table class="tbl">
+      <tr><th>PCB</th><th>Model</th><th>When</th><th class="num">Components</th><th class="num">Confidence</th><th class="num">F1</th><th class="num">Cost</th><th class="num">Time</th><th></th></tr>
       ${[...runs]
         .reverse()
         .map(
@@ -123,6 +123,6 @@ onPage("metrics", async () => {
     if (!state.data.runs.some((r) => r.accuracy)) state.metric = "confidence";
     render();
   } catch (e) {
-    root.innerHTML = `<p class="note">Could not load metrics: ${esc(e.message)}</p>`;
+    root.innerHTML = `<p class="note">Couldn't load metrics: ${esc(e.message)}</p>`;
   }
 });

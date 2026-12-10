@@ -36,8 +36,8 @@ function photoPanel(p) {
     return;
   }
   P.classList.remove("hidden");
-  P.innerHTML = `<h4>${p.isNew ? "New part" : "#" + p.id + (p.ref ? " " + esc(p.ref) : "")}</h4>
-    <div class="note">${p.isNew ? "Drawn by you" : `AI confidence ${Math.round((p.conf || 0) * 100)}%${p.seen === 2 ? " · seen in both passes" : ""}`}${p.mark ? " · marking: " + esc(p.mark) : ""}</div>
+  P.innerHTML = `<h4>${p.isNew ? "New component" : "#" + p.id + (p.ref ? " " + esc(p.ref) : "")}</h4>
+    <div class="note">${p.isNew ? "Added manually" : `AI confidence ${Math.round((p.conf || 0) * 100)}%${p.seen === 2 ? " · confirmed in both passes" : ""}`}${p.mark ? " · Marking: " + esc(p.mark) : ""}</div>
     <label>Type</label><select id="pe-type">${["unknown", ...editor.types].map((t) => `<option ${t === p.type ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>
     <label>Name</label><input id="pe-name" value="${esc(p.name)}">
     <div class="acts"><button class="btn sm primary" id="pe-apply">Apply</button><button class="btn sm danger" id="pe-del">Delete</button>${p.isNew ? "" : '<button class="btn sm" id="pe-3d">Show in 3D</button>'}</div>`;
@@ -64,8 +64,8 @@ $("#ph-save").onclick = async () => {
     l = +$("#ph-l").value;
   if (w && l && (Math.abs(w - sm.face_size_mm[0]) > 0.2 || Math.abs(l - sm.face_size_mm[1]) > 0.2))
     ops.push({ op: "board_size", w_mm: w, l_mm: l });
-  if (!ops.length) return toast("Nothing to save");
-  showBusy("Saving your changes and rebuilding the 3D model…");
+  if (!ops.length) return toast("No changes to save");
+  showBusy("Saving changes and regenerating the twin…");
   try {
     await api(`/api/boards/${S.current}/edit`, { json: { ops } });
     editor.ops = [];
@@ -74,7 +74,7 @@ $("#ph-save").onclick = async () => {
     await selectBoard(S.current, true, true);
     toast(`Saved ${ops.length} change${ops.length > 1 ? "s" : ""}`);
   } catch (e) {
-    toast("Save failed: " + e.message);
+    toast("Couldn't save changes. " + e.message);
   }
   hideBusy();
 };
@@ -88,10 +88,10 @@ export function showLowConfidence() {
 }
 
 $("#ph-truth").onclick = async () => {
-  if (editor?.ops.length) return toast("Save your changes first, then save them as the answer key");
+  if (editor?.ops.length) return toast("Save your changes before setting the ground truth");
   try {
     const r = await api(`/api/boards/${S.current}/truth`, { method: "POST" });
-    toast(`Answer key saved: ${r.parts} parts. Every run of this PCB is now scored against it.`, 4500);
+    toast(`Ground truth saved (${r.parts} components). All runs on this PCB will now be scored against it.`, 4500);
   } catch (e) {
     toast(e.message);
   }

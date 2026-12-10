@@ -96,5 +96,5 @@ def for_component(c: dict[str, Any], lib_type: dict[str, Any]) -> dict[str, Any]
         perimeter_mm=perimeter,
         footprint_mm2=c.get("area_mm2"),
         health=health(char, temp, c.get("type_confidence")),
-        source="typical values for this part type (config/characteristics.json) + this board's heat estimate",
+        source="typical values for this component type (config/characteristics.json) + this PCB's thermal estimate",
     )

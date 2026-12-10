@@ -79,8 +79,8 @@ export function partCommentsHtml(partId) {
   const open = mine.filter((t) => !t.resolved),
     done = mine.filter((t) => t.resolved);
   return `<section class="card comments-card">
-    <div class="cmt-new">${editorHtml("", "Save comment", "Add a comment about this part")}</div>
-    ${open.map((t) => threadHtml(t)).join("") || (done.length ? "" : '<p class="note">No comments yet. Notes you save here show as a pin on the board for everyone.</p>')}
+    <div class="cmt-new">${editorHtml("", "Save comment", "Add a comment about this component")}</div>
+    ${open.map((t) => threadHtml(t)).join("") || (done.length ? "" : '<p class="note">No comments yet. Comments appear as pins on the twin, visible to your whole team.</p>')}
     ${done.length ? `<details class="cmt-done"><summary>${done.length} resolved</summary>${done.map((t) => threadHtml(t)).join("")}</details>` : ""}
   </section>`;
 }
@@ -94,7 +94,7 @@ function drawPanel() {
   );
   box.innerHTML =
     list.map((t) => threadHtml(t, { showPart: true })).join("") ||
-    `<p class="note">${filter === "open" ? "No open comments on this PCB. Click a part, open its Comments tab and save a note." : "Nothing here."}</p>`;
+    `<p class="note">${filter === "open" ? "No open comments on this PCB. Select a component and open its Comments tab to add one." : "No comments in this view."}</p>`;
 }
 
 // ------------------------------------------------------------------ actions (one handler for every place)
@@ -128,7 +128,7 @@ export function wireComments(root, partOf = () => null) {
         root.querySelectorAll(".cmt-text.hidden").forEach((t) => t.classList.remove("hidden"));
         return;
       }
-      if (!text) return toast("Write something first");
+      if (!text) return toast("Comment can't be empty");
       if (editor.dataset.edit) return save("PATCH", `${base}/${editor.dataset.edit}`, { text }, "Comment saved");
       if (editor.dataset.reply) return save("POST", base, { parent: +editor.dataset.reply, text }, "Reply saved");
       return save("POST", base, { part: partOf(), text }, "Comment saved");
@@ -160,7 +160,7 @@ export function wireComments(root, partOf = () => null) {
     if (act === "delete") {
       if (!b.dataset.armed) {
         b.dataset.armed = 1;
-        b.textContent = "Delete for good?";
+        b.textContent = "Delete permanently?";
         return;
       }
       return save("DELETE", `${base}/${cid}`, null, "Comment deleted");

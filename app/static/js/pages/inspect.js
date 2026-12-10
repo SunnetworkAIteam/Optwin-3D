@@ -13,41 +13,41 @@ let board = null,
 const KIND_TEXT = {
   missing: "Missing",
   damaged: "Discolored or burnt",
-  "wrong part": "Different part fitted",
+  "wrong part": "Incorrect component fitted",
   shifted: "Shifted",
   changed: "Changed",
-  extra: "Extra part or object",
+  extra: "Unexpected component or object",
 };
 
 function layout(b) {
-  return `<div class="page-head"><div><p class="lede">A new photo checked against the PCB.</p></div>
+  return `<div class="page-head"><div><p class="lede">Inspect a production capture against the reference twin.</p></div>
       <div class="seg mode-switch">${modeSwitch("inspect")}</div></div>
     <div class="inspect-grid">
       <div style="display:grid;gap:16px">
-        <section class="card"><h3>New photo</h3>
+        <section class="card"><h3>New capture</h3>
           <label class="drop" id="ins-drop" style="margin-top:10px"><input type="file" id="ins-file" accept=".jpg,.jpeg,.png,.webp" hidden>
-            <b>Choose or drop a photo</b><span class="note">Same board, roughly the same view. Framing and small rotations are fine.</span></label>
-          <div class="field" style="margin-top:12px"><label for="ins-mode">Check</label>
-            <select id="ins-mode"><option value="quick">Quick: compare the photos (no AI, no cost)</option><option value="full">Full: also find parts with the AI</option></select></div>
-          <button class="btn" id="ins-test">Try a test photo with planted defects</button>
+            <b>Select or drop a capture</b><span class="note">Use the same PCB from a similar angle. Minor framing and rotation differences are tolerated.</span></label>
+          <div class="field" style="margin-top:12px"><label for="ins-mode">Inspection mode</label>
+            <select id="ins-mode"><option value="quick">Quick: visual comparison only (no AI, no cost)</option><option value="full">Full: adds AI component matching</option></select></div>
+          <button class="btn" id="ins-test">Try a sample with simulated defects</button>
         </section>
-        <section class="card"><h3>Real heights from more views</h3>
-          <p class="note">A top photo cannot show height, so heights start as typical values. Add angled photos or a short video and Optwin measures each tall part.</p>
-          <label class="btn" style="margin-top:4px">Add angled photos or a video<input type="file" id="views-file" accept=".jpg,.jpeg,.png,.webp,.mp4,.mov,.m4v,.webm" multiple hidden></label>
+        <section class="card"><h3>Measured component heights</h3>
+          <p class="note">A top-down capture can't show height, so heights start from typical values. Add angled captures or a short video and Optwin measures each tall component.</p>
+          <label class="btn" style="margin-top:4px">Add angled captures or a video<input type="file" id="views-file" accept=".jpg,.jpeg,.png,.webp,.mp4,.mov,.m4v,.webm" multiple hidden></label>
           <div class="views-strip" id="views-strip" style="margin-top:10px"></div>
           <div id="views-info" class="note"></div>
-          <button class="btn primary" id="views-measure" style="margin-top:8px">Measure heights and update the 3D PCB</button>
+          <button class="btn primary" id="views-measure" style="margin-top:8px">Measure heights and update the twin</button>
         </section>
         <section class="card"><h3>Past inspections</h3><div id="ins-history"></div></section>
       </div>
-      <section class="card" id="ins-result"><h3>Result</h3><p class="note">Run an inspection to see the result here.</p></section>
+      <section class="card" id="ins-result"><h3>Result</h3><p class="note">Run an inspection to see results here.</p></section>
     </div>`;
 }
 
 function drawResult(job) {
   const el = $("#ins-result");
   if (job.status !== "done") {
-    el.innerHTML = `<h3>Result</h3><p class="note">${job.status === "failed" ? `The inspection failed: ${esc(job.message)}` : esc(job.message || "Waiting to start")}</p>${job.status === "failed" ? "" : '<div class="bar"><i style="width:60%"></i></div>'}`;
+    el.innerHTML = `<h3>Result</h3><p class="note">${job.status === "failed" ? `Inspection failed: ${esc(job.message)}` : esc(job.message || "Queued")}</p>${job.status === "failed" ? "" : '<div class="bar"><i style="width:60%"></i></div>'}`;
     return;
   }
   const r = job.result;
@@ -55,20 +55,20 @@ function drawResult(job) {
   const title =
     r.verdict === "pass"
       ? "No differences found"
-      : `${r.findings.length} finding${r.findings.length > 1 ? "s" : ""}, ${fails} serious`;
+      : `${r.findings.length} finding${r.findings.length > 1 ? "s" : ""}, ${fails} critical`;
   el.innerHTML = `<h3>Result</h3>
-    <div class="verdict-banner ${r.verdict}" style="margin-top:10px">${r.verdict === "pass" ? "Pass" : r.verdict === "warn" ? "Check" : "Fail"}: ${esc(title)}</div>
-    <img class="insp-img" src="${r.image}?t=${Date.now()}" alt="The new photo aligned to the original, with findings marked">
-    <p class="note">${esc(r.alignment.method)}. ${r.checked} parts compared, ${r.mode === "full" ? "with AI part finding" : "by image only"}${job.seconds ? `, in ${num(job.seconds)} s` : ""}.</p>
+    <div class="verdict-banner ${r.verdict}" style="margin-top:10px">${r.verdict === "pass" ? "Pass" : r.verdict === "warn" ? "Review" : "Fail"}: ${esc(title)}</div>
+    <img class="insp-img" src="${r.image}?t=${Date.now()}" alt="The new capture aligned to the reference, with findings marked">
+    <p class="note">${esc(r.alignment.method)}. ${r.checked} parts compared, ${r.mode === "full" ? "with AI component matching" : "by visual comparison only"}${job.seconds ? `, in ${num(job.seconds)} s` : ""}.</p>
     ${r.findings.length ? `<ol class="findings">${r.findings.map((f) => `<li><span class="pill ${f.severity}">${esc(KIND_TEXT[f.kind] || f.kind)}</span> ${f.part != null ? `<a href="#/part/${board}/${f.part}">#${f.part} ${esc(f.ref || "")} ${esc(f.name)}</a>` : esc(f.name)}${f.shift_mm ? `, ${num(f.shift_mm)} mm` : ""}${f.note ? ` <span class="note">${esc(f.note)}</span>` : ""}${f.delta_e != null ? ` <span class="note">colour change ${num(f.delta_e)}</span>` : ""}</li>`).join("")}</ol>` : ""}
-    ${r.planted ? `<p class="note">Planted in the test photo: ${r.planted.map((p) => `#${p.part} ${esc(p.kind)}`).join(", ")}.</p>` : ""}`;
+    ${r.planted ? `<p class="note">Simulated defects in this sample: ${r.planted.map((p) => `#${p.part} ${esc(p.kind)}`).join(", ")}.</p>` : ""}`;
 }
 
 async function history() {
   const list = await api(`/api/boards/${board}/inspections`).catch(() => []);
   $("#ins-history").innerHTML = list.length
     ? `<ul style="margin:8px 0 0;padding-left:18px">${list.map((j) => `<li><a href="#" data-job="${j.id}">${new Date(j.created * 1000).toLocaleString()}</a> <span class="note">${esc(j.meta?.mode || "")}, ${esc(j.status)}</span></li>`).join("")}</ul>`
-    : '<p class="note">None yet.</p>';
+    : '<p class="note">No inspections yet.</p>';
   $$("#ins-history [data-job]").forEach(
     (a) =>
       (a.onclick = async (e) => {
@@ -116,9 +116,9 @@ async function drawViews() {
     .join("");
   const h = v.heights;
   $("#views-info").innerHTML =
-    `${v.photos.length} photo(s), ${v.videos.length} video(s)${v.frames.length ? ` (${v.frames.length} frames taken)` : ""}.` +
+    `${v.photos.length} capture(s), ${v.videos.length} video(s)${v.frames.length ? ` (${v.frames.length} frames extracted)` : ""}.` +
     (h
-      ? ` Last measured ${new Date(h.measured * 1000).toLocaleString()}: ${Object.keys(h.parts).length} part heights from ${h.views} views.`
+      ? ` Last measured ${new Date(h.measured * 1000).toLocaleString()}: ${Object.keys(h.parts).length} component heights from ${h.views} views.`
       : "") +
     (v.videos.length && !v.splat_service
       ? " Videos are kept for a 3D reconstruction service; set SPLAT_SERVICE_URL to connect one."
@@ -175,10 +175,10 @@ function wire() {
   $("#views-measure").onclick = async () => {
     try {
       const r = await api(`/api/boards/${board}/heights`, { method: "POST" });
-      $("#views-info").textContent = "Measuring heights…";
+      $("#views-info").textContent = "Measuring component heights…";
       follow(r.id, async (job) => {
         if (job.status === "done") {
-          toast(`Updated ${job.result.updated} part heights. The 3D PCB is rebuilt.`, 5000);
+          toast(`Updated ${job.result.updated} component heights. The twin has been regenerated.`, 5000);
           if (S.current === board) {
             const { selectBoard } = await import("../features/board-view.js");
             selectBoard(board, true, true);
@@ -203,7 +203,7 @@ onPage("inspect", async ({ board: bid }) => {
   $("#board-select").value = board;
   crumbs([["Workspace", "#/boards"], [b?.name || "PCB", `#/twin/${board}`], ["Compare and inspect"]]);
   if (b && b.source !== "photo") {
-    root.innerHTML = `<div class="page-head"><div><p class="lede">Photo checks work for PCBs measured from a photo. This PCB came from a 3D file.</p></div>
+    root.innerHTML = `<div class="page-head"><div><p class="lede">Inspection is available for PCBs imported from a 2D capture. This PCB was imported from a 3D model.</p></div>
       <div class="seg mode-switch">${modeSwitch("inspect")}</div></div>`;
     return;
   }
