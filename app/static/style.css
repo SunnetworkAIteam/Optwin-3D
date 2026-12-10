@@ -5009,3 +5009,6 @@ body[data-page="splash"] #content {
 #page-home .bp-search input { color: var(--view-ink); }
 #page-home .ws-card { margin-top: 12px; }
 #page-home .ws-tbl th { background: var(--view); color: var(--muted); border-color: var(--view-line); }
+
+/* demo: hide the This month card (and its date) on Metrics */
+.mt-month { display: none !important; }
