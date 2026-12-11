@@ -6,7 +6,7 @@ from fastapi import APIRouter, Body, File, HTTPException, UploadFile
 from fastapi.responses import Response
 
 from l3d.api.deps import require_board
-from l3d.twin import bom_page, history
+from l3d.twin import bom_page, history, trail
 from l3d.twin import service as twin
 
 router = APIRouter(prefix="/api/boards/{bid}/bom-page")
@@ -26,11 +26,16 @@ def get_bom(bid: str):
 def edit_cell(bid: str, comp_id: int, body: dict = Body(...)):
     """Edit one cell: ``{"field": "notes", "value": "check height"}`` (an empty value clears it)."""
     require_board(bid)
+    field = str(body.get("field"))
+    old = next((r.get(field) for r in twin.bom(bid)["rows"] if r.get("id") == comp_id), None)
     try:
-        bom_page.save_edit(bid, comp_id, str(body.get("field")), body.get("value"))
+        bom_page.save_edit(bid, comp_id, field, body.get("value"))
     except (ValueError, TypeError) as e:
         raise HTTPException(400, str(e)) from e
-    history.safe_snapshot(bid, f"BOM edited: {body.get('field')} of #{comp_id}")
+    history.safe_snapshot(bid, f"BOM edited: {field} of #{comp_id}")
+    new = next((r.get(field) for r in twin.bom(bid)["rows"] if r.get("id") == comp_id), None)
+    trail.record("bom.edit", f"{field} of #{comp_id}: {old if old not in (None, '') else 'empty'} → "
+                 f"{new if new not in (None, '') else 'empty'}", bid, comp_id, {field: old}, {field: new})  # fmt: skip
     return dict(ok=True)
 
 
@@ -60,6 +65,7 @@ def import_sheet(bid: str, file: UploadFile = File(...)):
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
     history.safe_snapshot(bid, "Part list imported")
+    trail.record("bom.import", f"Part list imported: {file.filename}", bid, detail=dict(file=file.filename))
     return result
 
 
@@ -91,4 +97,6 @@ def name_version(bid: str, n: int, body: dict = Body(...)):
         history.name_version(bid, n, body.get("name"))
     except LookupError as e:
         raise HTTPException(404, str(e)) from e
+    trail.record("version.named", f"Version {n} named {body.get('name') or '(cleared)'}", bid, version=n,
+                 after=dict(name=body.get("name")))  # fmt: skip
     return dict(ok=True)

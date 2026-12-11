@@ -6,6 +6,7 @@ A job that was still running when the app stopped is reported as interrupted ins
 
 from __future__ import annotations
 
+import contextvars
 import logging
 import os
 import time
@@ -65,7 +66,7 @@ def submit(
     def run() -> None:
         started = time.time()
         try:
-            with llm.tagged(board=bid):
+            with llm.tagged(board=bid, feature={"heights": "height refine"}.get(kind, kind)):
                 result = fn(progress)
             job.update(status="done", message="finished", result=result, seconds=round(time.time() - started, 1))
         except Exception as e:  # a failed job reports why; it never takes the app down
@@ -77,7 +78,7 @@ def submit(
 
             service.save_llm_log()
 
-    pool.submit(run)
+    pool.submit(contextvars.copy_context().run, run)  # keeps who started it (audit trail, AI usage)
     return jid
 
 

@@ -55,8 +55,9 @@ AI calls are retried on rate limits, **cached** (the same image, prompt and mode
 with tokens, cost and the PCB or chat they were for. Use paid API tiers only, because board photos may be confidential.
 
 ## Production safety
-- **No sign-in:** the app runs open. The audit log still records every change (what, when, which PCB, request id) but cannot tell people apart. When hosting, limit access at the network or proxy (for example an AWS security group or load balancer rule).
-- **Audit log:** every change is recorded with user, action, result, time and request id.
+- **No sign-in:** the app runs open. Each browser sends the name set in **Settings → Your name**, so the audit trail can tell people apart; it is attribution, not authentication. When hosting, limit access at the network or proxy (for example an AWS security group or load balancer rule).
+- **Audit trail:** every change is recorded with who, what, when, the values before and after and the version it produced (Admin, with filters and CSV export). The request log (method, path, result, time, request id) is kept below it.
+- **Guardrails:** Prompt Guard 2 (optional: `pip install transformers torch` and an `HF_TOKEN` that has accepted the model's license) or built-in rules screen every chat message; AI answers are checked against the twin. Tune the rules in `config/guardrails.json`. `OPTWIN_PROMPT_GUARD=0` turns Prompt Guard 2 off; `OPTWIN_NEMO=1` adds the NeMo Guardrails self-check (`pip install nemoguardrails langchain-anthropic`, config in `config/nemo/`; adds about a second per message).
 - **Backups:** a full, consistent copy every `BACKUP_EVERY_HOURS` (default 24), keeping the newest `BACKUP_KEEP` (14). A restore checks the backup first and keeps the current data aside.
 - **Crash recovery:** analyses cut short by a restart are re-queued; every JSON file is written atomically; SQLite runs in WAL mode with a busy timeout.
 - **Errors:** every request has an `X-Request-ID`; unexpected errors return a clean message that quotes it, and the full trace goes to the log. A failing optional service (AI, reconstruction) falls back instead of breaking the page.

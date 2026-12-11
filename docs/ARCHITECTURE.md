@@ -98,6 +98,30 @@ Both routes write the same analysis files into `store/boards/<id>/`, so `analysi
 - **Feel:** in What-if the dragged part snaps to whole millimeters, lags behind the pointer where it would collide, glows
   red/green, shows the best spots in green and keep-outs in red, and a tip under the cursor gives the verdict and heat.
 
+## Trust: audit trail, AI usage and guardrails (`twin/trail.py`, `ai/guard.py`, `actor.py`)
+
+- **Who.** The browser sends `X-User-Name` (Settings → Your name); the middleware puts it in a context variable
+  (`actor`), copied into background work, so every trail entry and AI call carries it.
+- **Trail.** `trail.record()` writes one `events` row per change, after the change, linked to the latest version, with
+  before and after values. It never raises. `trail.provenance()` explains each number on a part page.
+- **AI usage.** Every model call goes through `llm._log` with its feature (`llm.tagged(feature=...)`), person and
+  request id; `store.usage_by()` groups the `llm_calls` table by feature, PCB, person, day or model.
+- **Guardrails.** Input rails (Prompt Guard 2, then rules, then optional NeMo) run in `agent.chat` and the expert panel
+  before any model call. The output rail checks part ids, part numbers and temperatures against the twin plus the
+  tool results of that answer (`s["evidence"]`).
+
+## Scenarios, scorecard and checks (`twin/assess.py`, `twin/validate.py`, `twin/scenarios.py`, `twin/packs.py`)
+
+- **One engine.** `assess.build(bid, moves)` repaints the label map with the moved footprints and moves each moved
+  part's heat field (subtract the old window, add the new one; four spread-lengths around the part). Every part's
+  temperature, the free area and the checks follow from that state. The live scorecard, scenarios and checks all use
+  it, so they never disagree.
+- **Packs.** A pack names the checks and the scorecard metrics (with which direction is better). The PCB pack is the
+  only one today; another domain adds a pack, not a new engine.
+- **Checks.** Findings are computed; causes come from the heat model (each source's °C at the part) and the version
+  history; fixes are the nearest free spots, tried as scenarios and kept only if the finding clears with no new one.
+  The AI writes only the summary, which passes the output rail. The last run is saved as `validation.json`.
+
 ## Failure handling
 
 Every step either retries, skips or stops, and every failure is logged (`logger.exception`) with the request or board id.

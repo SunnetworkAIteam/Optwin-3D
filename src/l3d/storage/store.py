@@ -56,6 +56,11 @@ CREATE TABLE IF NOT EXISTS bom_edits (board TEXT, comp_id INTEGER, field TEXT, v
     PRIMARY KEY (board, comp_id, field));
 CREATE TABLE IF NOT EXISTS twin_versions (board TEXT, n INTEGER, t REAL, reason TEXT, name TEXT, digest TEXT,
     rows TEXT, stats TEXT, PRIMARY KEY (board, n));
+CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, t REAL, username TEXT, action TEXT,
+    board TEXT, part INTEGER, summary TEXT, before TEXT, after TEXT, version INTEGER, source TEXT, request_id TEXT,
+    detail TEXT);
+CREATE INDEX IF NOT EXISTS events_t ON events(t);
+CREATE INDEX IF NOT EXISTS events_board ON events(board, part);
 """
 
 # Columns added after the first release. Older databases get them on first use, so saved boards keep working.
@@ -65,7 +70,15 @@ _ADDED_COLUMNS = {
         ("model", "TEXT"),  # the detection model used for this run (photo boards)
         ("run_of", "TEXT"),  # the board this is a re-run of (same input, another model or settings)
     ],
-    "llm_calls": [("retries", "INTEGER"), ("board", "TEXT"), ("session", "TEXT")],  # who the call was for
+    # who the call was for, which feature made it, and the person behind it
+    "llm_calls": [
+        ("retries", "INTEGER"),
+        ("board", "TEXT"),
+        ("session", "TEXT"),
+        ("feature", "TEXT"),
+        ("username", "TEXT"),
+        ("request_id", "TEXT"),
+    ],
 }
 _migrated: set[str] = set()
 BUSY_TIMEOUT_S = 15  # wait this long for a lock instead of failing at once
@@ -441,16 +454,61 @@ def add_correction(bid: str, comp_id: int, field: str, value: str) -> None:
 
 
 # ------------------------------------------------------------------ AI usage and settings
-def log_llm(entry: dict[str, Any]) -> None:
-    """Persist one AI call record (see ``llm._log`` for the fields)."""
+def log_llm(entry: dict[str, Any]) -> int:
+    """Persist one AI call record (see ``llm._log`` for the fields); returns its call id."""
     with _write() as c:
-        c.execute(
+        cur = c.execute(
             "INSERT INTO llm_calls (t, model, kind, seconds, tokens_in, tokens_out, cost_usd, cached, error, retries, "
-            "board, session) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            "board, session, feature, username, request_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (entry["t"], entry["model"], entry["kind"], entry["seconds"], entry["tokens_in"], entry["tokens_out"],
              entry["cost_usd"], int(entry["cached"]), entry["error"], entry.get("retries", 0), entry.get("board"),
-             entry.get("session")),
+             entry.get("session"), entry.get("feature"), entry.get("username"), entry.get("request_id")),
         )  # fmt: skip
+        return int(cur.lastrowid or 0)
+
+
+USAGE_GROUPS = {  # how the usage panel can split the totals
+    "feature": "COALESCE(feature, CASE kind WHEN 'vision' THEN 'extraction' ELSE 'assistant' END)",
+    "user": "COALESCE(username, 'system')",
+    "day": "date(t, 'unixepoch', 'localtime')",
+    "board": "board",
+    "model": "model",
+}
+
+
+def usage_by(group: str, board: str | None = None, limit: int = 60) -> list[dict[str, Any]]:
+    """AI calls, tokens and cost split by ``feature``, ``user``, ``day``, ``board`` or ``model``."""
+    col = USAGE_GROUPS[group]
+    where, args = ("WHERE board=?", [board]) if board else ("", [])
+    order = "key DESC" if group == "day" else "cost DESC"
+    with _read() as c:
+        rows = c.execute(
+            f"SELECT {col} key, {_usage_columns()} FROM llm_calls {where} GROUP BY key ORDER BY {order} LIMIT ?",
+            [*args, limit],
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def llm_calls(
+    board: str | None = None,
+    session: str | None = None,
+    since: float | None = None,
+    ids: list[int] | None = None,
+    limit: int = 500,
+) -> list[dict[str, Any]]:
+    """Individual AI calls (newest first) for a board, a chat, a time window or a list of call ids."""
+    where, args = [], []
+    for cond, val in (("board=?", board), ("session=?", session), ("t>=?", since)):
+        if val is not None:
+            where.append(cond)
+            args.append(val)
+    if ids:
+        where.append(f"rowid IN ({','.join('?' * len(ids))})")
+        args += ids
+    sql = "SELECT rowid id, * FROM llm_calls" + (" WHERE " + " AND ".join(where) if where else "")
+    with _read() as c:
+        rows = c.execute(sql + " ORDER BY t DESC LIMIT ?", [*args, limit]).fetchall()
+    return [dict(r) for r in rows]
 
 
 def _usage_columns(t: str = "") -> str:
@@ -584,6 +642,58 @@ def audit_log(limit: int = 200, username: str | None = None) -> list[dict[str, A
     with _read() as c:
         rows = c.execute(f"SELECT * FROM audit {where} ORDER BY t DESC LIMIT ?", args).fetchall()
     return [dict(r) for r in rows]
+
+
+# ------------------------------------------------------------------ audit trail (what changed, by whom, why)
+def add_event(e: dict[str, Any]) -> int:
+    """Record one audit trail entry (see ``twin.trail.record``); returns its id."""
+    dumps = lambda v: None if v is None else json.dumps(v, default=str)  # noqa: E731
+    with _write() as c:
+        cur = c.execute(
+            "INSERT INTO events (t, username, action, board, part, summary, before, after, version, source, "
+            "request_id, detail) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            (e["t"], e.get("username"), e["action"], e.get("board"), e.get("part"), e.get("summary"),
+             dumps(e.get("before")), dumps(e.get("after")), e.get("version"), e.get("source"), e.get("request_id"),
+             dumps(e.get("detail"))),
+        )  # fmt: skip
+        return int(cur.lastrowid or 0)
+
+
+def events(
+    board: str | None = None,
+    part: int | None = None,
+    username: str | None = None,
+    action: str | None = None,
+    since: float | None = None,
+    limit: int = 200,
+) -> list[dict[str, Any]]:
+    """Audit trail entries, newest first, filtered by board, part, person, action and time."""
+    where, args = [], []
+    for cond, val in (("board=?", board), ("part=?", part), ("username=?", username), ("t>=?", since)):
+        if val is not None:
+            where.append(cond)
+            args.append(val)
+    if action:
+        where.append("action LIKE ?")
+        args.append(action + "%")
+    sql = "SELECT * FROM events" + (" WHERE " + " AND ".join(where) if where else "")
+    with _read() as c:
+        rows = c.execute(sql + " ORDER BY id DESC LIMIT ?", [*args, limit]).fetchall()
+    out = []
+    for r in rows:
+        d = dict(r)
+        for k in ("before", "after", "detail"):
+            d[k] = json.loads(d[k]) if d[k] else None
+        out.append(d)
+    return out
+
+
+def event_facets() -> dict[str, list[str]]:
+    """The people and actions that appear in the trail (for its filters)."""
+    with _read() as c:
+        users = [r[0] for r in c.execute("SELECT DISTINCT username FROM events WHERE username IS NOT NULL")]
+        actions = [r[0] for r in c.execute("SELECT DISTINCT action FROM events ORDER BY action")]
+    return dict(users=sorted(users), actions=actions)
 
 
 def integrity_ok() -> bool:

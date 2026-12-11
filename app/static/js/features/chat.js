@@ -39,6 +39,14 @@ $("#msgs").addEventListener("click", async (e) => {
   showDetail(id);
 });
 
+/** How the safety checks went for one answer, for the line under it. */
+export function guardLabel(g, by) {
+  if (!g) return "";
+  if (g.blocked) return "Stopped by Optwin's safety rules";
+  if (g.flags?.length) return `${g.flags.length} item${g.flags.length === 1 ? "" : "s"} not verified against this twin`;
+  return by && !by.startsWith("built-in") ? "Checked against this twin" : "";
+}
+
 function byLabel(by) {
   if (!by) return "";
   if (by.startsWith("built-in")) return S.settings.show_ai_names ? by : "Assistant (offline: calculations only)";
@@ -75,7 +83,7 @@ export async function send(q) {
       json: { message: q, session: session.id, board: S.current, part: S.selected, layer: S.layer || null },
     });
     wait.remove();
-    addMsg("bot", r.text || "(no answer)", byLabel(r.by));
+    addMsg("bot", r.text || "(no answer)", [byLabel(r.by), guardLabel(r.guard, r.by)].filter(Boolean).join(", "));
     drawChats();
     const v = r.viewer;
     if (v?.compare) return go(`/compare?a=${v.board}&b=${v.compare}`);

@@ -35,7 +35,9 @@ export class TwinViewer extends Viewer {
     this.walkG = new THREE.Group();
     this.ghostG = new THREE.Group();
     this.zoneG = new THREE.Group(); // keep-out areas while testing moves
-    this.world.add(this.layerG, this.explodeG, this.walkG, this.ghostG, this.zoneG);
+    this.pinG = new THREE.Group(); // earlier moves of the scenario being built
+    this.pins = new Map();
+    this.world.add(this.layerG, this.explodeG, this.walkG, this.ghostG, this.zoneG, this.pinG);
     this.layer = null; // the layer on screen ({name, parts: {id: {value, colour}}, ...})
     this.mode = "orbit";
     this.explodeK = 0; // 0 = assembled, 1 = fully exploded
@@ -140,6 +142,7 @@ export class TwinViewer extends Viewer {
     if (was === "explode" && mode !== "explode") this.explode(false);
     if (was === "whatif" && mode !== "whatif") {
       this.clearGhost();
+      this.clearPins();
       clear(this.zoneG);
     }
     this.controls.enabled = mode !== "walk";
@@ -919,6 +922,36 @@ export class TwinViewer extends Viewer {
     clear(this.ghostG);
     this.ghost = null;
     this.ghostStatus = null;
+  }
+  /** Show a part's ghost centered at board millimeters (x, y): a scenario move or a proposed fix. */
+  ghostAtMm(id, x, y, status) {
+    const p = this.data?.parts.find((q) => q.id === id),
+      ax = this.data?.axes;
+    if (!p || !ax) return;
+    const cur = this.toBoardMm(new THREE.Vector3(...p.pos));
+    const d = new THREE.Vector3(...ax.x)
+      .multiplyScalar(x - cur.x_mm)
+      .add(new THREE.Vector3(...ax.y).multiplyScalar(y - cur.y_mm));
+    this.showGhost(p, d, status);
+  }
+  /** Keep the current ghost on screen as one move of the scenario being built. */
+  pinGhost() {
+    if (!this.ghost) return;
+    const { p, delta } = this.ghost;
+    this.unpinGhost(p.id);
+    const corners = p.box.map((q) => [q[0] + delta.x, q[1] + delta.y, q[2] + delta.z]);
+    const o = boxObj(corners, 0x5b84b1, 0.4, true);
+    this.pinG.add(o);
+    this.pins.set(p.id, o);
+  }
+  unpinGhost(id) {
+    const o = this.pins.get(id);
+    if (o) this.pinG.remove(o);
+    this.pins.delete(id);
+  }
+  clearPins() {
+    clear(this.pinG);
+    this.pins.clear();
   }
   /** Show "fits here" spots for a part (green = best, amber = possible). */
   showSpots(spots) {

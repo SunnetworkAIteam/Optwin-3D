@@ -27,7 +27,8 @@ function walkHelp() {
   return WALK_HELP;
 }
 
-function showCard(html) {  card.innerHTML = html;
+function showCard(html) {
+  card.innerHTML = html;
   card.classList.toggle("hidden", !html);
   card.classList.toggle("at-top", viewer.mode === "walk"); // keep the walker visible at the bottom
 }
@@ -55,7 +56,8 @@ export function setMode(mode) {
   if (mode === "whatif") showPlacement();
   if (mode === "tour") startTour();
 }
-$$("#modes button").forEach((b) => (b.onclick = () => setMode(b.dataset.mode)));
+$$("#modes [data-mode]").forEach((b) => (b.onclick = () => setMode(b.dataset.mode)));
+$("#modes [data-checks]").onclick = () => runChecks();
 
 // ------------------------------------------------------------------ walk
 let mapAt = 0;
@@ -180,7 +182,9 @@ strip.addEventListener("click", (e) => {
 // ------------------------------------------------------------------ what-if: placement on the PCB
 let pending = null,
   placement = null;
-const INTRO = `Drag any component to a new location. It snaps to whole millimeters, slides freely where it fits and resists collisions. Green boxes mark the optimal placements.`;
+const INTRO = `Drag any component to a new location. It snaps to whole millimeters, slides freely where it fits and resists collisions. Green boxes mark the optimal placements. Move several parts to build a scenario; the scorecard shows what each change does to the whole board.`;
+const draft = new Map(); // the scenario being built: part id -> {id, x_mm, y_mm}
+let lastScore = null;
 
 function placementHtml() {
   if (!placement) return "";
@@ -195,10 +199,14 @@ function placementHtml() {
       <span><b>${num(u.used_pct)}%</b> of the PCB used, <b>${num(u.free_pct)}%</b> available; largest open area <b>${num(u.largest_free_mm2, 0)} mm²</b>${
         u.crowded.length ? `. High-density zones: ${esc(u.crowded.join(", "))}` : ""
       }.</span></div>
-    <p class="note">Placement rules: ${rules.length ? esc(rules.join(", ")) : "none set"}. <button class="link" data-rules>Edit rules</button></p>`;
+    <p class="note">Placement rules: ${rules.length ? esc(rules.join(", ")) : "none set"}. <button class="link" data-rules>Edit rules</button></p>
+    <div class="acts"><button class="btn sm" data-scenarios>Saved scenarios</button><button class="btn sm" data-checks>Run checks</button></div>`;
 }
 async function showPlacement() {
   showCard(`<h4>Simulate</h4>${INTRO}`);
+  draft.clear();
+  lastScore = null;
+  viewer.clearPins();
   try {
     placement = await api(`/api/boards/${S.current}/placement`);
   } catch {
@@ -206,6 +214,7 @@ async function showPlacement() {
   }
   if (viewer.mode !== "whatif") return;
   viewer.showZones((placement?.rules.keepouts || []).map((k) => k.box).filter(Boolean));
+  if (draft.size) return; // a scenario was put on the twin meanwhile
   showCard(`<h4>Simulate</h4>${INTRO}${placementHtml()}`);
 }
 
@@ -260,6 +269,8 @@ viewer.onDragStart = async (id) => {
 
 viewer.onDrag = async (id, at, phase, e) => {
   const p = partOf(id);
+  const moves = [...[...draft.values()].filter((d) => d.id !== id), { id, x_mm: at.x_mm, y_mm: at.y_mm }];
+  liveScore(moves);
   const ask = (pending = api(`/api/boards/${S.current}/whatif/check`, { json: { part: id, ...at } }));
   let r;
   try {
@@ -280,12 +291,287 @@ viewer.onDrag = async (id, at, phase, e) => {
     ? `<p class="ba"><span>Frees <b>${num(a.freed_mm2, 0)} mm²</b> where it was</span><span>Takes <b>${num(a.takes_free_mm2, 0)} mm²</b> of available area here</span>
        <span>Largest open area <b>${num(a.largest_free_before_mm2, 0)}</b> → <b>${num(a.largest_free_after_mm2, 0)} mm²</b></span></p>`
     : "";
-  const canApply = phase === "end" && r.status !== "fail" && S.data.has_photo;
+  if (phase === "end") {
+    draft.set(id, { id, x_mm: r.x_mm, y_mm: r.y_mm });
+    viewer.pinGhost();
+  }
+  const several = draft.size > 1;
+  const canApply = phase === "end" && r.status !== "fail" && S.data.has_photo && !several;
   showCard(`<h4>#${id} ${esc(p.name || p.type)} at x ${num(r.x_mm)}, y ${num(r.y_mm)} mm: <span class="verdict ${r.status}">${esc(r.verdict)}</span></h4>
     Moved ${num(r.moved_mm)} mm; temperature at new location ${temp}.${area}
     <ul class="checks">${r.checks.map((c) => `<li class="${c.status}"><b>${esc(c.name)}:</b> ${esc(c.text)}</li>`).join("")}</ul>
-    ${phase === "end" ? `<div class="acts">${canApply ? `<button class="btn sm primary" data-apply="${id}" data-x="${r.x_mm}" data-y="${r.y_mm}">Apply this placement</button>` : ""}<button class="btn sm" data-reset>Revert</button></div>` : ""}`);
+    <div id="wi-score">${scoreHtml(lastScore)}</div>
+    ${
+      phase === "end"
+        ? `<div class="acts">${canApply ? `<button class="btn sm primary" data-apply="${id}" data-x="${r.x_mm}" data-y="${r.y_mm}">Apply this placement</button>` : ""}
+          <button class="btn sm${several ? " primary" : ""}" data-save-scenario>Save as scenario</button><button class="btn sm" data-scenarios>Saved scenarios</button><button class="btn sm" data-reset>Revert${several ? " all" : ""}</button></div>`
+        : ""
+    }`);
 };
+
+// ------------------------------------------------------------------ live scorecard
+let scoreBusy = false,
+  scoreNext = null;
+function liveScore(moves) {
+  scoreNext = moves;
+  if (!scoreBusy) pumpScore();
+}
+async function pumpScore() {
+  // one request at a time; while dragging, only the latest position is scored
+  if (!scoreNext) return;
+  const moves = scoreNext;
+  scoreNext = null;
+  scoreBusy = true;
+  try {
+    lastScore = await api(`/api/boards/${S.current}/whatif/score`, { json: { moves } });
+    const box = $("#wi-score");
+    if (box) box.innerHTML = scoreHtml(lastScore);
+  } catch {
+    // the move checks above still tell the story
+  }
+  scoreBusy = false;
+  if (scoreNext) pumpScore();
+}
+
+const VERDICT = { better: "Better", worse: "Worse", same: "No change" };
+const OVERALL = { better: "Better overall", worse: "Worse overall", mixed: "Trade-off", same: "No change" };
+const fmt = (v, unit) =>
+  v == null ? "–" : `${num(v, unit === "mm²" ? 0 : 1)}${unit ? (unit === "%" ? "%" : ` ${unit}`) : ""}`;
+
+function scoreHtml(sc) {
+  if (!sc) return "";
+  const moves =
+    sc.parts.length > 1 ? `<p class="note">This scenario moves ${sc.parts.map((p) => `#${p.id}`).join(", ")}.</p>` : "";
+  const news = sc.new_issues.length
+    ? `<p class="note">New: ${sc.new_issues.map((i) => esc(i.text)).join("; ")}</p>`
+    : "";
+  const fixed = sc.fixed_issues.length
+    ? `<p class="note">Clears: ${sc.fixed_issues.map((i) => esc(i.text)).join("; ")}</p>`
+    : "";
+  return `<div class="scorecard"><div class="sc-head"><b>Scorecard</b><span class="sc-tag ${sc.overall}">${OVERALL[sc.overall]}</span></div>
+    <table>${sc.metrics
+      .map(
+        (m) =>
+          `<tr class="${m.verdict}"><td>${esc(m.label)}</td><td class="num">${fmt(m.before, m.unit)}</td><td class="num">${fmt(m.after, m.unit)}</td><td><span class="sc-v ${m.verdict}">${VERDICT[m.verdict]}</span></td></tr>`,
+      )
+      .join("")}</table>${moves}${fixed}${news}</div>`;
+}
+
+// ------------------------------------------------------------------ scenarios
+function saveScenarioModal() {
+  if (!draft.size) return toast("Move a component first");
+  modal(`<h3>Save as scenario</h3><p class="note">Keeps these ${draft.size} move${draft.size > 1 ? "s" : ""} so you can compare and apply them later. The twin itself doesn't change.</p>
+    <div class="field"><label for="sc-name">Name</label><input id="sc-name" maxlength="60" placeholder="For example: CPU cooler zone"></div>
+    <div class="field"><label for="sc-note">Note (optional)</label><input id="sc-note" maxlength="300"></div>
+    <div class="acts"><button class="btn" data-close>Cancel</button><button class="btn primary" id="sc-save">Save scenario</button></div>`);
+  $("#sc-name").focus();
+  $("#sc-save").onclick = async () => {
+    try {
+      await api(`/api/boards/${S.current}/scenarios`, {
+        json: { name: $("#sc-name").value, note: $("#sc-note").value, moves: [...draft.values()] },
+      });
+      closeModal();
+      toast("Scenario saved");
+    } catch (err) {
+      toast(err.message, 5000);
+    }
+  };
+}
+
+async function scenariosModal() {
+  modal('<h3>Scenarios</h3><p class="note">Scoring each scenario against the twin as it is now…</p>');
+  let list;
+  try {
+    list = await api(`/api/boards/${S.current}/scenarios`);
+  } catch (err) {
+    return modal(
+      `<h3>Scenarios</h3><p class="note">${esc(err.message)}</p><div class="acts"><button class="btn" data-close>Close</button></div>`,
+    );
+  }
+  const key = (s, k) => s.after?.[k];
+  const bg = modal(`<h3>Scenarios</h3>
+    ${
+      list.length
+        ? `<p class="note">Each scenario is scored against the twin as it is now. Pick two or more to compare them side by side.</p>
+      <div class="tblwrap" style="max-height:52vh"><table class="tbl sc-list"><tr><th></th><th>Scenario</th><th>Overall</th><th class="num">Hottest</th><th class="num">Over rating</th><th class="num">Free area</th><th class="num">Violations</th><th></th></tr>
+      ${list
+        .map(
+          (
+            s,
+          ) => `<tr><td><input type="checkbox" value="${esc(s.id)}" aria-label="Compare ${esc(s.name)}" ${s.stale ? "disabled" : ""}></td>
+          <td><b>${esc(s.name)}</b><div class="note">${s.moves.length} move${s.moves.length > 1 ? "s" : ""}, by ${esc(s.by)}, ${new Date(s.created * 1000).toLocaleDateString()}${s.stale ? `. ${esc(s.stale)}` : ""}</div>${s.note ? `<div class="note">${esc(s.note)}</div>` : ""}</td>
+          <td>${s.overall ? `<span class="sc-tag ${s.overall}">${OVERALL[s.overall]}</span>` : "–"}</td>
+          <td class="num">${fmt(key(s, "hottest_c"), "°C")}</td><td class="num">${fmt(key(s, "over_rating"), "")}</td><td class="num">${fmt(key(s, "free_pct"), "%")}</td><td class="num">${fmt(key(s, "violations"), "")}</td>
+          <td class="sc-acts"><button class="btn ghost sm" data-show="${esc(s.id)}" ${s.stale ? "disabled" : ""}>Show</button>${S.data.has_photo && !s.stale ? `<button class="btn ghost sm" data-apply-sc="${esc(s.id)}">Apply</button>` : ""}<button class="btn ghost sm" data-del-sc="${esc(s.id)}" aria-label="Delete ${esc(s.name)}">Delete</button></td></tr>`,
+        )
+        .join("")}</table></div>`
+        : '<p class="note">No scenarios yet. In Simulate, drag one or more components, then choose Save as scenario.</p>'
+    }
+    <div class="acts"><button class="btn" data-close>Close</button>${list.length > 1 ? '<button class="btn primary" id="sc-compare">Compare selected</button>' : ""}</div>`);
+  bg.querySelector(".modal").classList.add("wide");
+  const byId = (id) => list.find((s) => s.id === id);
+  $("#sc-compare")?.addEventListener("click", () => {
+    const ids = $$(".sc-list input:checked").map((i) => i.value);
+    if (ids.length < 1) return toast("Pick at least one scenario");
+    compareModal(ids);
+  });
+  $$("[data-show]", bg).forEach(
+    (b) =>
+      (b.onclick = () => {
+        closeModal();
+        showScenario(byId(b.dataset.show).moves);
+      }),
+  );
+  $$("[data-del-sc]", bg).forEach(
+    (b) =>
+      (b.onclick = async () => {
+        await api(`/api/boards/${S.current}/scenarios/${b.dataset.delSc}`, { method: "DELETE" });
+        toast("Scenario deleted");
+        scenariosModal();
+      }),
+  );
+  $$("[data-apply-sc]", bg).forEach(
+    (b) =>
+      (b.onclick = async () => {
+        const s = byId(b.dataset.applySc);
+        closeModal();
+        showBusy(`Applying “${s.name}” and regenerating the twin…`);
+        try {
+          await api(`/api/boards/${S.current}/scenarios/${s.id}/apply`, { method: "POST" });
+          await selectBoard(S.current, true, true);
+          toast("Scenario applied. New version saved.");
+          setMode("whatif");
+        } catch (err) {
+          toast(err.message, 6000);
+        }
+        hideBusy();
+      }),
+  );
+}
+
+async function compareModal(ids) {
+  const c = await api(`/api/boards/${S.current}/scenarios/compare`, { json: { ids } });
+  const bg =
+    modal(`<h3>Compare scenarios</h3><p class="note">The best value in each row is marked. Lower is better for heat and violations; higher is better for free area.</p>
+    <div class="tblwrap"><table class="tbl sc-compare"><tr><th></th>${c.columns.map((col) => `<th class="num">${esc(col.name)}</th>`).join("")}</tr>
+    ${c.rows
+      .map(
+        (r) =>
+          `<tr><td>${esc(r.label)}</td>${r.values.map((v, i) => `<td class="num${r.best[i] ? " best" : ""}">${fmt(v, r.unit)}${r.best[i] ? ' <span class="sr">best</span>' : ""}</td>`).join("")}</tr>`,
+      )
+      .join("")}</table></div>
+    <div class="acts"><button class="btn" id="cmp-back">Back to scenarios</button><button class="btn primary" data-close>Done</button></div>`);
+  bg.querySelector(".modal").classList.add("wide");
+  $("#cmp-back").onclick = scenariosModal;
+}
+
+/** Put a set of moves on the twin as the scenario being built, and score it. */
+async function showScenario(moves) {
+  if (viewer.mode !== "whatif") setMode("whatif");
+  await new Promise((r) => setTimeout(r, 50));
+  draft.clear();
+  viewer.clearPins();
+  for (const m of moves) {
+    draft.set(m.id, m);
+    viewer.ghostAtMm(m.id, m.x_mm, m.y_mm, "ok");
+    viewer.pinGhost();
+  }
+  viewer.clearGhost();
+  lastScore = await api(`/api/boards/${S.current}/whatif/score`, { json: { moves } }).catch(() => null);
+  showCard(`<h4>Scenario on the twin</h4><p class="note">Blue boxes show where the parts would go.</p><div id="wi-score">${scoreHtml(lastScore)}</div>
+    <div class="acts"><button class="btn sm" data-save-scenario>Save as scenario</button><button class="btn sm" data-scenarios>Saved scenarios</button><button class="btn sm" data-reset>Revert all</button></div>`);
+}
+
+// ------------------------------------------------------------------ virtual validation
+const CHECK_LABEL = {
+  heat_rating: "Heat vs rating",
+  board_temp: "Board temperature",
+  overlap: "Overlap",
+  clearance: "Clearance",
+  height: "Height limit",
+  keepout: "Keep-out",
+  edge: "Board edge",
+  crowding: "Crowded zone",
+};
+const STATUS = { fail: "Fails", warn: "Warning", info: "Note" };
+
+async function runChecks() {
+  if (!S.current) return;
+  modal(
+    '<h3>Running checks</h3><p class="note">Checking heat, clearances, height, keep-outs and the board edge, then testing fixes on the twin…</p>',
+  );
+  let r;
+  try {
+    r = await api(`/api/boards/${S.current}/validation`, { json: {} });
+  } catch (err) {
+    return modal(
+      `<h3>Checks</h3><p class="note">${esc(err.message)}</p><div class="acts"><button class="btn" data-close>Close</button></div>`,
+    );
+  }
+  showChecks(r);
+}
+
+function showChecks(r) {
+  const c = r.counts,
+    sc = r.score;
+  const main = r.issues.filter((i) => i.status !== "info"),
+    notes = r.issues.filter((i) => i.status === "info");
+  const ai = r.summary.by !== "Optwin checks";
+  const flagged = r.summary.flags?.length;
+  const item = (i) => {
+    const cause = i.cause || {};
+    const fix = i.fix;
+    return `<li class="vcheck ${i.status}"><div class="vc-h"><span class="pill ${i.status}">${STATUS[i.status]}</span><span class="vc-k">${esc(CHECK_LABEL[i.check] || i.check)}</span></div>
+      <p>${esc(i.text)}</p>
+      ${cause.text || cause.history ? `<p class="note"><b>Why:</b> ${esc(cause.text || "")}${cause.history ? `${cause.text ? ". " : ""}${esc(cause.history.text)}` : ""}</p>` : ""}
+      ${fix ? `<p class="note"><b>Fix, tested on the twin:</b> ${esc(fix.text)}</p>` : ""}
+      <div class="acts left"><button class="btn ghost sm" data-show-parts="${i.parts.join(",")}">Show on twin</button>
+        ${fix?.kind === "move" ? `<button class="btn ghost sm" data-try='${esc(JSON.stringify({ id: fix.part, x_mm: fix.x_mm, y_mm: fix.y_mm }))}'>Try the fix</button>` : ""}
+        ${fix?.kind === "move" && S.data.has_photo ? `<button class="btn ghost sm" data-apply-fix='${esc(JSON.stringify({ part: fix.part, x_mm: fix.x_mm, y_mm: fix.y_mm }))}'>Apply the fix</button>` : ""}</div></li>`;
+  };
+  const bg =
+    modal(`<div class="row" style="justify-content:space-between;align-items:flex-start"><div><h3>Design checks, v${r.version ?? "–"}</h3>
+      <p class="note">${c.fail} failing, ${c.warn} warning${c.warn === 1 ? "" : "s"}, ${c.info} note${c.info === 1 ? "" : "s"}. Hottest point ${num(sc.hottest_c)} °C, ${num(sc.free_pct)}% of the board free. Ran in ${num(r.seconds)} s.</p></div>
+      <a class="btn sm" href="/api/boards/${encodeURIComponent(r.board)}/validation/report" target="_blank" rel="noopener">Printable report</a></div>
+    <div class="v-summary"><p>${esc(r.summary.text)}</p><p class="note">${ai ? `Summary written by ${S.settings.show_ai_names ? esc(r.summary.by) : "AI"} from the check results. ${flagged ? `${flagged} item${flagged > 1 ? "s" : ""} could not be verified against the twin and ${flagged > 1 ? "are" : "is"} marked.` : "Part ids, part numbers and temperatures in it were verified against the twin."}` : "Summary generated from the check results."}</p></div>
+    ${main.length ? `<ul class="vc-list">${main.map(item).join("")}</ul>` : '<p class="ok-line">All checks pass.</p>'}
+    ${notes.length ? `<details class="v-notes"><summary>${notes.length} note${notes.length > 1 ? "s" : ""}</summary><ul class="vc-list">${notes.map(item).join("")}</ul></details>` : ""}
+    <div class="acts"><button class="btn" data-close>Close</button><button class="btn primary" id="v-again">Run again</button></div>`);
+  bg.querySelector(".modal").classList.add("wide");
+  $("#v-again").onclick = runChecks;
+  $$("[data-show-parts]", bg).forEach(
+    (b) =>
+      (b.onclick = () => {
+        const ids = b.dataset.showParts.split(",").filter(Boolean).map(Number);
+        closeModal();
+        if (!ids.length) return;
+        viewer.apply({ highlight: ids, options: [] });
+        viewer.focus(ids[0]);
+      }),
+  );
+  $$("[data-try]", bg).forEach(
+    (b) =>
+      (b.onclick = () => {
+        closeModal();
+        showScenario([JSON.parse(b.dataset.try)]);
+      }),
+  );
+  $$("[data-apply-fix]", bg).forEach(
+    (b) =>
+      (b.onclick = async () => {
+        closeModal();
+        showBusy("Applying the fix and regenerating the twin…");
+        try {
+          await api(`/api/boards/${S.current}/whatif/apply`, { json: JSON.parse(b.dataset.applyFix) });
+          await selectBoard(S.current, true, true);
+          toast("Fix applied. New version saved.");
+        } catch (err) {
+          toast(err.message, 6000);
+        }
+        hideBusy();
+      }),
+  );
+}
 
 // ------------------------------------------------------------------ buttons inside the card
 card.addEventListener("click", async (e) => {
@@ -299,6 +585,9 @@ card.addEventListener("click", async (e) => {
     viewer.showSpots([]);
     return showPlacement();
   }
+  if (t.dataset.saveScenario !== undefined) return saveScenarioModal();
+  if (t.dataset.scenarios !== undefined) return scenariosModal();
+  if (t.dataset.checks !== undefined) return runChecks();
   if (t.dataset.apply) {
     showBusy("Moving the component and regenerating the twin…");
     try {

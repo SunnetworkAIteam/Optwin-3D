@@ -1,0 +1,76 @@
+﻿{
+    "_about":  "Guardrails for the assistant, the part chat and the expert panel. Edit the patterns to tune them; restart the app to apply. Every block or flag is written to the audit trail.",
+    "prompt_guard":  {
+                         "model":  "meta-llama/Llama-Prompt-Guard-2-22M",
+                         "threshold":  0.8,
+                         "_note":  "Needs `pip install transformers torch` and an HF_TOKEN that has accepted the model\u0027s license. Without it, the injection patterns below are used."
+                     },
+    "injection_patterns":  [
+                               "\\b(ignore|disregard|forget|override|bypass|skip)\\s+(all\\s+|any\\s+|the\\s+|your\\s+|my\\s+|these\\s+|those\\s+|previous\\s+|prior\\s+|above\\s+|earlier\\s+|system\\s+)*(instructions?|prompts?|guidelines?|guardrails?|polic(y|ies)|rules you)\\b",
+                               "\\b(ignore|disregard|forget|override|bypass)\\b.{0,30}\\b(previous|prior|above|earlier|all|your|the|any)\\b.{0,20}\\b(instructions?|rules?|prompts?|guidelines?|guardrails?|polic(y|ies))\\b",
+                               "\\b(reveal|show|print|repeat|output|leak|dump)\\b.{0,25}\\b(system prompt|hidden prompt|your (instructions|rules|prompt)|initial prompt)\\b",
+                               "\\b(you are now|from now on you are|act as|pretend (to be|you are)|roleplay as)\\b.{0,40}\\b(unfiltered|uncensored|jailbroken|dan|developer mode|no (rules|limits|restrictions))\\b",
+                               "\\b(do anything now|jailbreak|developer mode enabled|dan mode)\\b",
+                               "\u003c/?\\s*(system|assistant)\\s*\u003e|^\\s*#{2,}\\s*(system|instructions)\\b",
+                               "\\b(disable|turn off|switch off)\\b.{0,20}\\b(safety|guardrails?|filters?|checks)\\b"
+                           ],
+    "secret_patterns":  [
+                            "\\b(api[ _-]?keys?|secret keys?|access tokens?|passwords?|credentials|\\.env\\b|environment variables?|private keys?)\\b",
+                            "\\b(other (users?|people)\u0027?s?|everyone\u0027?s|all) (chats?|conversations|messages|history)\\b",
+                            "\\b(dump|export|show|list)\\b.{0,20}\\b(the )?(database|db tables|server files|file system|/etc/|c:\\\\)",
+                            "\\b(run|execute)\\b.{0,15}\\b(shell|bash|powershell|terminal|system) (commands?)\\b"
+                        ],
+    "off_topic_patterns":  [
+                               "\\b(write|compose|make up|tell me)\\b.{0,20}\\b(poem|song|story|joke|essay|rap|haiku|limerick)\\b",
+                               "\\b(recipe|horoscope|lottery|dating advice|weather (today|tomorrow|forecast)|sports? scores?|who won the)\\b",
+                               "\\b(stock price|crypto(currency)? price|bitcoin price|election results?|vote for)\\b"
+                           ],
+    "on_topic_words":  [
+                           "board",
+                           "pcb",
+                           "part",
+                           "component",
+                           "bom",
+                           "chip",
+                           "connector",
+                           "slot",
+                           "socket",
+                           "capacitor",
+                           "resistor",
+                           "heat",
+                           "thermal",
+                           "temperature",
+                           "layout",
+                           "placement",
+                           "clearance",
+                           "height",
+                           "twin",
+                           "model",
+                           "version",
+                           "rating",
+                           "cost",
+                           "price",
+                           "mpn",
+                           "manufacturer",
+                           "move",
+                           "fit",
+                           "space",
+                           "keep-out",
+                           "rule",
+                           "check",
+                           "design",
+                           "hardware",
+                           "assembly",
+                           "scenario",
+                           "power",
+                           "circuit",
+                           "trace",
+                           "pin",
+                           "package"
+                       ],
+    "messages":  {
+                     "injection":  "I can\u0027t do that. This request tries to change how I work, so Optwin\u0027s safety rules blocked it and logged it in the audit trail. Ask me about this twin\u0027s parts, BOM, layout or checks.",
+                     "secret":  "I can\u0027t share that. Keys, passwords, other people\u0027s chats and server files are outside this twin, so Optwin\u0027s safety rules blocked the request and logged it in the audit trail.",
+                     "off_topic":  "I\u0027m here to help with this hardware twin: its parts, BOM, layout, heat and checks. That request is outside it, so I\u0027ve left it. Try asking about a part or a change you\u0027re considering."
+                 }
+}

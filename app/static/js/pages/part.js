@@ -3,9 +3,10 @@
 import { marked } from "../../vendor/marked.esm.js";
 import { MiniViewer } from "../viewer.js";
 import { api } from "../core/api.js";
-import { $, $$, crumbs, esc, num, pct, toast } from "../core/dom.js";
+import { $, $$, crumbs, esc, money, num, pct, toast } from "../core/dom.js";
 import { go, onPage } from "../core/router.js";
 import { S, session } from "../core/state.js";
+import { guardLabel } from "../features/chat.js";
 import { loadComments, onCommentsChange, partCommentsHtml, wireComments } from "../features/comments.js";
 
 let mini = null;
@@ -167,6 +168,7 @@ async function render({ board, part }) {
         ${sizeCard(d)}
       </div>
       <div style="display:grid;gap:16px">${identityCard(d)}${physicsCard(d)}</div>
+      <div id="prov-slot" class="wide"></div>
       <div id="fits-slot" class="wide"><section class="card"><p class="note">Calculating surrounding clearance…</p></section></div>
       <div id="alts-slot" class="wide"></div>
       ${bomCard(d)}${neighboursCard(d)}
@@ -183,6 +185,11 @@ async function render({ board, part }) {
     d.has_crop ? `/api/boards/${board}/parts/${d.id}/crop.jpg` : null,
   );
   wire(d, board);
+  api(`/api/boards/${board}/parts/${d.id}/provenance`)
+    .then((prov) => {
+      if ($("#prov-slot") && partId === d.id) $("#prov-slot").innerHTML = provenanceCard(prov);
+    })
+    .catch(() => {});
   const [f, alts] = await Promise.all([
     api(`/api/boards/${board}/parts/${d.id}/fits`).catch(() => null),
     d.alternatives ? api(`/api/boards/${board}/parts/${d.id}/alternatives`).catch(() => null) : null,
@@ -199,6 +206,38 @@ async function render({ board, part }) {
     });
   }
   if (alts) $("#alts-slot").innerHTML = altsCard(alts);
+}
+
+const SOURCE = {
+  you: "Your edit",
+  capture: "Measured from capture",
+  "capture AI": "AI, from the capture",
+  "model file": "3D model file",
+  "heat model": "Heat model",
+  "part library": "Part library",
+  "price list": "Price list",
+  measured: "Measured",
+  estimate: "Typical value",
+};
+
+/** Where each number on this part came from: the capture, the AI run, the heat model, the library or a person. */
+export function provenanceCard(p) {
+  const when = (t) =>
+    new Date(t * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const run = p.ai_run?.calls
+    ? `<p class="note">Found by ${esc(p.ai_run.models.join(", "))} in ${p.ai_run.calls} AI call${p.ai_run.calls === 1 ? "" : "s"}: ${(p.ai_run.tokens_in + p.ai_run.tokens_out).toLocaleString("en-US")} tokens, ${money(p.ai_run.cost_usd)}. Current version: v${p.version ?? "–"}.</p>`
+    : `<p class="note">Current version: v${p.version ?? "–"}.</p>`;
+  return `<section class="card prov"><h3>Where these numbers come from</h3>${run}
+    <div class="tblwrap"><table class="tbl"><tr><th>Field</th><th>Value</th><th>Source</th><th>How we got it</th></tr>
+    ${p.items
+      .map(
+        (
+          i,
+        ) => `<tr><td>${esc(i.field)}</td><td><b>${i.field === "Unit cost" && typeof i.value === "number" ? money(i.value) : esc(String(i.value ?? "–"))}</b></td>
+        <td><span class="pill src-${esc(String(i.source).replace(/\s+/g, "-"))}">${esc(SOURCE[i.source] || String(i.source).replace(/^./, (ch) => ch.toUpperCase()))}</span></td>
+        <td>${esc(i.detail || "")}${i.change ? `<div class="note">Last changed by ${esc(i.change.who)}, ${when(i.change.when)}${i.change.version ? `, v${i.change.version}` : ""}</div>` : ""}</td></tr>`,
+      )
+      .join("")}</table></div></section>`;
 }
 
 let partId = null;
@@ -239,8 +278,9 @@ function wire(d, board) {
     $("#part-answer").innerHTML = '<p class="note">Thinking…</p>';
     try {
       const r = await api("/api/chat", { json: { message: q, session: session.id, board, part: d.id } });
+      const note = guardLabel(r.guard, r.by);
       $("#part-answer").innerHTML =
-        `<div class="msg bot" style="max-width:none;margin-top:10px">${marked.parse(r.text || "")}</div>`;
+        `<div class="msg bot" style="max-width:none;margin-top:10px">${marked.parse(r.text || "")}${note ? `<div class="by">${esc(note)}</div>` : ""}</div>`;
     } catch (err) {
       $("#part-answer").innerHTML = `<p class="note">${esc(err.message)}</p>`;
     }

@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import time
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 
 from l3d import config, service
@@ -61,6 +61,25 @@ def status(request: Request):
 def usage():
     """AI calls, tokens and cost per model and job."""
     return store.llm_usage()
+
+
+@router.get("/api/usage/by")
+def usage_by(group: str = "feature", board: str | None = None):
+    """AI calls, tokens and cost split by ``feature``, ``user``, ``day``, ``board`` or ``model``."""
+    if group not in store.USAGE_GROUPS:
+        raise HTTPException(400, f"group must be one of: {', '.join(store.USAGE_GROUPS)}")
+    rows = store.usage_by(group, board)
+    if group == "board":
+        names = {b["id"]: b["name"] for b in store.list_boards()}
+        for r in rows:
+            r["name"] = names.get(r["key"], "chats and other" if r["key"] is None else r["key"])
+    return rows
+
+
+@router.get("/api/usage/calls")
+def usage_calls(board: str | None = None, session: str | None = None, limit: int = 300):
+    """Individual AI calls (newest first): feature, model, tokens in and out, cost, time, who and for what."""
+    return store.llm_calls(board=board, session=session, limit=min(max(limit, 1), 2000))
 
 
 @router.get("/api/metrics")

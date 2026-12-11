@@ -27,7 +27,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Any
 
-from l3d import config
+from l3d import actor, config
 from l3d.ai import prices
 from l3d.jsonio import read_json, write_json
 
@@ -132,7 +132,8 @@ _tls = threading.local()  # retries counted on this thread since the last logged
 
 @contextmanager
 def tagged(**labels: Any) -> Iterator[None]:
-    """Attribute every AI call made inside the block to a board and/or chat (``board=``, ``session=``)."""
+    """Attribute every AI call made inside the block to a board, a chat and the feature that made it
+    (``board=``, ``session=``, ``feature=``: extraction, assistant, expert panel, validation, guardrail, ...)."""
     current = dict(_tag.get() or {})
     current.update({k: v for k, v in labels.items() if v is not None})
     token = _tag.set(current)
@@ -167,6 +168,9 @@ def _log(model, t0, tin=0, tout=0, kind="", cached=False, error=None):
         retries=retries,
         board=tags.get("board"),
         session=tags.get("session"),
+        feature=tags.get("feature") or ("extraction" if kind == "vision" else "assistant"),
+        username=actor.user(),
+        request_id=actor.request_id(),
     )
     with _lock:
         LOG.append(e)

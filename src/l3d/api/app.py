@@ -12,7 +12,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from l3d import config, service
+from l3d import actor, config, service
 from l3d.api import auth
 from l3d.api.routes import admin, boards, bom, catalog, chat, comments, parts, settings, system, twin
 from l3d.ops import backup
@@ -42,6 +42,7 @@ def _install_observability(app: FastAPI) -> None:
     async def trace(request: Request, call_next):
         rid = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:12]
         request.state.request_id = rid
+        actor.set_current(request.headers.get("X-User-Name"), rid)  # who to credit in the audit trail
         started = time.perf_counter()
         try:
             response = await call_next(request)
@@ -54,7 +55,7 @@ def _install_observability(app: FastAPI) -> None:
         ms = (time.perf_counter() - started) * 1000
         response.headers["X-Request-ID"] = rid
         if request.url.path.startswith("/api") and request.method not in ("GET", "HEAD", "OPTIONS"):
-            user = getattr(request.state, "user", None) or auth.User("anonymous", "none")
+            user = auth.User(actor.user(), getattr(getattr(request.state, "user", None), "role", "admin"))
             with contextlib.suppress(Exception):  # the audit log must never break a request
                 store.log_audit(
                     dict(

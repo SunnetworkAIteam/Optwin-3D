@@ -1,7 +1,7 @@
 // Metrics: AI cost and usage across the app, and every run's quality, accuracy, cost and time, compared
 // apple to apple across models and over time.
 import { api } from "../core/api.js";
-import { $, $$, crumbs, esc, money, num, pct, secs } from "../core/dom.js";
+import { $, $$, crumbs, esc, modal, money, num, pct, secs } from "../core/dom.js";
 import { onPage } from "../core/router.js";
 
 const root = $("#metrics-page");
@@ -100,10 +100,7 @@ function render() {
         )
         .join("")}
     </table></div></section>
-    <section class="card" style="margin-top:16px"><h3>AI calls by model and job</h3><div class="tblwrap" style="margin-top:8px"><table class="tbl">
-      <tr><th>Model</th><th>Job</th><th class="num">Calls</th><th class="num">Cached</th><th class="num">Failed</th><th class="num">Tokens in</th><th class="num">Tokens out</th><th class="num">Avg time</th><th class="num">Cost</th></tr>
-      ${usage.by_model.map((r) => `<tr><td>${esc(r.model)}</td><td>${esc(r.kind)}</td><td class="num">${r.calls}</td><td class="num">${r.cached}</td><td class="num">${r.errors}</td><td class="num">${(r.tokens_in || 0).toLocaleString()}</td><td class="num">${(r.tokens_out || 0).toLocaleString()}</td><td class="num">${r.avg_call_sec != null ? r.avg_call_sec + " s" : "–"}</td><td class="num">${money(r.cost_usd)}</td></tr>`).join("") || '<tr><td colspan="9" class="note">No AI calls yet.</td></tr>'}
-    </table></div></section>`;
+    <section class="card" style="margin-top:16px" id="ai-usage"></section>`;
   $$("[data-m]", root).forEach(
     (b) =>
       (b.onclick = () => {
@@ -111,6 +108,83 @@ function render() {
         render();
       }),
   );
+  drawUsage();
+}
+
+// ------------------------------------------------------------------ AI usage: who and what spent the tokens
+const GROUPS = { feature: "Feature", board: "PCB", user: "Person", day: "Day", model: "Model" };
+const usage = { group: "feature", rows: [] };
+const tok = (n) => (n || 0).toLocaleString("en-US");
+
+async function drawUsage() {
+  const box = $("#ai-usage");
+  if (!box) return;
+  usage.rows = await api(`/api/usage/by?group=${usage.group}`).catch(() => []);
+  const total = usage.rows.reduce((s, r) => s + (r.cost || 0), 0);
+  const label = (r) => (usage.group === "board" ? r.name || "Chats and other" : r.key == null ? "–" : String(r.key));
+  box.innerHTML = `
+    <div class="row" style="justify-content:space-between"><div><h3>AI usage</h3><p class="note">Every AI call is logged with its feature, model, tokens, cost, time, PCB and person. Pick a row to see its calls.</p></div>
+      <div class="seg" role="group" aria-label="Group by">${Object.entries(GROUPS)
+        .map(([k, v]) => `<button data-g="${k}" class="${k === usage.group ? "on" : ""}">${v}</button>`)
+        .join("")}</div></div>
+    <div class="tblwrap" style="margin-top:8px;max-height:420px"><table class="tbl usage-tbl">
+      <tr><th>${GROUPS[usage.group]}</th><th class="num">Calls</th><th class="num">Tokens in</th><th class="num">Tokens out</th><th class="num">Avg time</th><th class="num">Cost</th><th class="share">Share of cost</th></tr>
+      ${
+        usage.rows
+          .map(
+            (
+              r,
+              i,
+            ) => `<tr data-row="${i}" tabindex="0"><td>${esc(label(r))}</td><td class="num">${r.n}</td><td class="num">${tok(r.tin)}</td><td class="num">${tok(r.tout)}</td>
+            <td class="num">${r.sec != null ? secs(r.sec) : "–"}</td><td class="num">${money(r.cost || 0)}</td>
+            <td class="share"><span class="bar"><i style="width:${total ? Math.round(((r.cost || 0) / total) * 100) : 0}%"></i></span></td></tr>`,
+          )
+          .join("") || '<tr><td colspan="7" class="note">No AI calls yet.</td></tr>'
+      }</table></div>`;
+  $$("[data-g]", box).forEach(
+    (b) =>
+      (b.onclick = () => {
+        usage.group = b.dataset.g;
+        drawUsage();
+      }),
+  );
+  $$("[data-row]", box).forEach((tr) => {
+    const open = () => showCalls(usage.rows[+tr.dataset.row], label(usage.rows[+tr.dataset.row]));
+    tr.onclick = open;
+    tr.onkeydown = (e) => e.key === "Enter" && open();
+  });
+}
+
+const FEATURE = (c) => c.feature || (c.kind === "vision" ? "extraction" : "assistant");
+const DAY = (c) => {
+  const d = new Date(c.t * 1000);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+/** The individual calls behind one row of the usage table. */
+async function showCalls(row, title) {
+  const q = usage.group === "board" && row.key ? `?board=${encodeURIComponent(row.key)}&limit=500` : "?limit=1000";
+  const all = await api(`/api/usage/calls${q}`).catch(() => []);
+  const match = {
+    feature: (c) => FEATURE(c) === row.key,
+    board: (c) => (c.board || null) === (row.key || null),
+    user: (c) => (c.username || "system") === row.key,
+    day: (c) => DAY(c) === row.key,
+    model: (c) => c.model === row.key,
+  }[usage.group];
+  const calls = all.filter(match).slice(0, 300);
+  modal(`<h3>${esc(title)}: ${calls.length} call${calls.length === 1 ? "" : "s"}</h3>
+    <div class="tblwrap" style="max-height:60vh"><table class="tbl"><tr><th>When</th><th>Feature</th><th>Model</th><th>Person</th><th class="num">In</th><th class="num">Out</th><th class="num">Time</th><th class="num">Cost</th></tr>
+    ${calls
+      .map(
+        (
+          c,
+        ) => `<tr><td>${new Date(c.t * 1000).toLocaleString()}</td><td>${esc(FEATURE(c))}</td><td>${esc(c.model)}${c.cached ? ' <span class="pill">cached</span>' : ""}${c.error ? ' <span class="pill fail">failed</span>' : ""}</td>
+        <td>${esc(c.username || "system")}</td><td class="num">${tok(c.tokens_in)}</td><td class="num">${tok(c.tokens_out)}</td><td class="num">${c.seconds != null ? secs(c.seconds) : "–"}</td><td class="num">${money(c.cost_usd || 0)}</td></tr>`,
+      )
+      .join("")}</table></div>
+    ${all.length >= 1000 ? '<p class="note">Showing calls from the latest 1,000.</p>' : ""}
+    <div class="acts"><button class="btn" data-close>Close</button></div>`);
 }
 
 onPage("metrics", async () => {

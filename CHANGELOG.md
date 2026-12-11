@@ -1,5 +1,35 @@
 # Changelog
 
+## 2.8.0
+
+- **Guardrails** on the assistant, the part chat and the expert panel. Input rails run before any model call: Meta
+  Prompt Guard 2 (22M, about 20 ms on a CPU) when installed, then the rules in `config/guardrails.json` (injection
+  phrasing, requests for keys or other people's chats, off-topic requests). NeMo Guardrails is an optional slower
+  self-check (`OPTWIN_NEMO=1`). The output rail checks every part id, part number and temperature in an AI answer
+  against the twin and the tools' results, and marks anything it can't trace as not verified. Blocks and flags go to
+  the audit trail; each answer shows "Checked against this twin".
+- **Audit trail with provenance.** Who changed what and when, the values before and after, and the version each
+  change produced: part moves, renames, adds and deletes, BOM edits and imports, versions, rules, scenarios, checks, AI
+  answers and safety blocks. Filters (PCB, person, action, period) and CSV export on Admin; the raw request log is
+  folded below it. Each part page has **Where these numbers come from**: capture and scale, the AI run (models, calls,
+  tokens, cost), heat model, library rating and your edits with who and when. Set **Your name** in Settings so your
+  changes carry it.
+- **AI usage tracking.** Every AI call is stored with its feature (extraction, assistant, part chat, expert panel,
+  photo question, validation, height refine), model, tokens in and out, cost, time, PCB and person. Metrics has an
+  **AI usage** card grouped by feature, PCB, person, day or model, with each row's calls one click away.
+- **Run checks (virtual validation).** Heat vs rating, board temperature, overlap, clearance, height limit, keep-outs,
+  board edge and crowded zones. Each finding has a computed cause (which parts put the heat there, in °C, and which
+  version moved them closer, by whom) and a fix found by searching free spots and kept only when the twin shows the
+  finding cleared with no new issue. The AI writes only the summary, which passes the grounding rail. Printable report
+  (Print or save as PDF).
+- **Live scorecard and scenarios in Simulate.** While you drag, the scorecard updates the hottest point, parts over
+  or near their rating, free area, largest free spot and rule violations, each marked better, worse or no change.
+  Move several parts to build a scenario, save it, compare scenarios side by side and apply one (one new version).
+- **One engine, domain packs.** The scenario engine (`twin/assess.py`) shifts each moved part's heat field instead of
+  re-running the analysis, so a scenario scores in about 0.3 s. Checks and scorecard metrics are defined by a domain
+  pack (`twin/packs.py`); the PCB pack is the one shown today.
+- **Tests:** trail, provenance, usage, guardrails (block and allow), grounding, scorecard, scenarios, validation.
+
 ## 2.7.0
 
 - **New name: Optwin.** A digital twin you can feel. The name, report, API title, packages and Settings

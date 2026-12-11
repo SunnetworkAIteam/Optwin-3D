@@ -1,5 +1,5 @@
 // Branding (product name, colors, theme) and the Settings dialog.
-import { api } from "../core/api.js";
+import { api, setUserName, userName } from "../core/api.js";
 import { $, closeModal, esc, modal, toast } from "../core/dom.js";
 import { S } from "../core/state.js";
 import { drawModelChoice } from "./uploads.js";
@@ -48,6 +48,7 @@ export async function loadStatus() {
 $("#settings-btn").onclick = () => {
   const s = S.settings;
   modal(`<h3>Settings</h3>
+    <div class="field"><label for="s-me">Your name</label><input id="s-me" maxlength="40" placeholder="Shown in the audit trail next to your changes" value="${esc(userName())}"></div>
     <div class="field"><label>Product name</label><input id="s-brand" value="${esc(s.brand)}"></div>
     <div class="field"><label>Tagline</label><input id="s-tag" value="${esc(s.tagline)}"></div>
     <div class="field"><label>Welcome text</label><textarea id="s-wel" rows="2">${esc(s.welcome)}</textarea></div>
@@ -65,6 +66,7 @@ $("#settings-btn").onclick = () => {
   $("#s-theme").value = s.theme;
   $("#s-acc").oninput = (e) => document.documentElement.style.setProperty("--accent", e.target.value);
   $("#s-save").onclick = async () => {
+    setUserName($("#s-me").value);
     const ns = await api("/api/settings", {
       method: "PUT",
       json: {

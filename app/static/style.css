@@ -5866,3 +5866,243 @@ body:not([data-page="splash"]) .ctabs .ctab-link.on {
 :root[data-theme="dark"] #page-twin .msg.bot {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
 }
+
+/* ------------------------------------------------------------------ audit trail, AI usage, provenance */
+.trail-head {
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.trail-filters {
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.trail-filters select {
+  width: auto;
+  min-width: 150px;
+}
+.trail-tbl td {
+  vertical-align: top;
+}
+.trail-tbl td > div {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.trail-tbl .pill.fail {
+  background: color-mix(in srgb, var(--fail) 14%, transparent);
+  color: var(--fail);
+}
+.trail-tbl .pill.warn {
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+  color: var(--warn);
+}
+.chgs {
+  max-width: 340px;
+}
+.chg {
+  display: inline-block;
+  margin: 0 10px 2px 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.chg em {
+  font-style: normal;
+  color: var(--muted);
+}
+.reqlog summary {
+  cursor: pointer;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  list-style: none;
+}
+.reqlog summary::-webkit-details-marker {
+  display: none;
+}
+.reqlog summary h3 {
+  margin: 0;
+}
+.reqlog summary h3::before {
+  content: "▸ ";
+  color: var(--muted);
+}
+.reqlog[open] summary h3::before {
+  content: "▾ ";
+}
+.usage-tbl tr[data-row] {
+  cursor: pointer;
+}
+.usage-tbl tr[data-row]:hover td,
+.usage-tbl tr[data-row]:focus-visible td {
+  background: var(--line-2);
+}
+.usage-tbl .share {
+  width: 160px;
+}
+.usage-tbl .bar {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--line-2);
+  overflow: hidden;
+}
+.usage-tbl .bar i {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--accent);
+}
+.prov .pill.src-you {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.prov td {
+  vertical-align: top;
+}
+
+/* ------------------------------------------------------------------ scorecard, scenarios, design checks */
+.mode-card {
+  max-height: calc(100% - 140px);
+  overflow: auto;
+}
+.modal.wide {
+  width: min(920px, 100%);
+}
+.scorecard {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--panel);
+}
+.sc-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.scorecard table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.scorecard td {
+  padding: 3px 4px;
+  border-top: 1px solid var(--line-2);
+}
+.scorecard td.num {
+  text-align: right;
+  white-space: nowrap;
+}
+.scorecard td:last-child {
+  text-align: right;
+  width: 86px;
+}
+.scorecard tr.same td {
+  color: var(--muted);
+}
+.sc-tag,
+.sc-v {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 99px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.sc-tag.better,
+.sc-v.better {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.sc-tag.worse,
+.sc-v.worse {
+  background: color-mix(in srgb, var(--fail) 14%, transparent);
+  color: var(--fail);
+}
+.sc-tag.mixed {
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+  color: var(--warn);
+}
+.sc-tag.same,
+.sc-v.same {
+  background: var(--line-2);
+  color: var(--muted);
+}
+.sc-v.better::before {
+  content: "▲ ";
+  font-size: 9px;
+}
+.sc-v.worse::before {
+  content: "▼ ";
+  font-size: 9px;
+}
+.sc-list td {
+  vertical-align: top;
+}
+.sc-acts {
+  white-space: nowrap;
+}
+.sc-compare td.best {
+  font-weight: 700;
+  color: var(--ok);
+}
+.v-summary {
+  margin: 6px 0 12px;
+  padding: 12px 14px;
+  border-radius: var(--r);
+  background: var(--bg);
+}
+.v-summary p {
+  margin: 0;
+}
+.v-summary .note {
+  margin-top: 6px;
+}
+.vc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.vcheck {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--line);
+  border-radius: var(--r);
+}
+.vcheck.fail {
+  border-left-color: var(--fail);
+}
+.vcheck.warn {
+  border-left-color: var(--warn);
+}
+.vcheck p {
+  margin: 4px 0 0;
+}
+.vc-h {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.vc-k {
+  font-weight: 600;
+}
+.vcheck .acts {
+  margin-top: 6px;
+}
+.v-notes {
+  margin-top: 10px;
+}
+.v-notes summary {
+  cursor: pointer;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.ok-line {
+  color: var(--ok);
+  font-weight: 600;
+}

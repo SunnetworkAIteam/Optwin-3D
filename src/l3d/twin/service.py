@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import statistics
@@ -260,9 +261,21 @@ def whatif_check(bid: str, cid: int, x_mm: float, y_mm: float, new_type: str | N
 
 def whatif_apply(bid: str, cid: int, x_mm: float, y_mm: float) -> dict[str, Any]:
     """Move a part on a photo board for real (the 3D twin, BOM and analysis are rebuilt)."""
+    return edit_ops(bid, [move_op(bid, cid, x_mm, y_mm)], reason=f"Moved #{cid} (what-if)")
+
+
+def edit_ops(bid: str, ops: list[dict[str, Any]], reason: str) -> dict[str, Any]:
+    """Apply Photo & edit operations as one change (one new version)."""
+    return service.edit_parts(bid, ops, reason=reason)
+
+
+def move_op(bid: str, cid: int, x_mm: float, y_mm: float) -> dict[str, Any]:
+    """The Photo & edit operation that moves part ``cid`` so its center is at ``x_mm, y_mm``."""
     det = service.detections(bid)
     if not det:
-        raise ValueError("Applying a placement is available for PCBs imported from a 2D capture; for 3D models it is simulation only.")
+        raise ValueError(
+            "Applying a placement is available for PCBs imported from a 2D capture; for 3D models it is simulation only."
+        )
     a = service.analysis(bid)
     c = service._component(a, cid)
     box = c.get("img_box")
@@ -272,7 +285,7 @@ def whatif_apply(bid: str, cid: int, x_mm: float, y_mm: float) -> dict[str, Any]
     dx = (x_mm - c["x_mm"]) * bw / max(c["width_mm"], 1e-6)
     dy = -(y_mm - c["y_mm"]) * bh / max(c["length_mm"], 1e-6)  # photo y grows downwards
     new_box = [box[0] + dx, box[1] + dy, box[2] + dx, box[3] + dy]
-    return service.edit_parts(bid, [dict(op="move", id=cid, box=new_box)], reason=f"Moved #{cid} (what-if)")
+    return dict(op="move", id=cid, box=new_box)
 
 
 def placement_info(bid: str) -> dict[str, Any]:
@@ -376,7 +389,9 @@ def start_height_refine(bid: str) -> str:
     board = store.get_board(bid) or {}
     det = service.detections(bid)
     if not det:
-        raise ValueError("Height measurement applies to PCBs imported from a 2D capture; 3D models already include exact heights.")
+        raise ValueError(
+            "Height measurement applies to PCBs imported from a 2D capture; 3D models already include exact heights."
+        )
     folder = store.board_dir(bid)
     views = multiview.list_views(folder)
     images = [os.path.join(multiview.views_dir(folder), n) for n in views["photos"] + views["frames"]]
@@ -412,7 +427,37 @@ def ask_panel(bid: str, question: str, which: list[str] | None = None) -> dict[s
     f = personas.facts(rows, bom_page.summary(rows), a["summary"])
     board = store.get_board(bid) or {}
     model = None if board.get("note") == "demo" else llm.role_model("chat")
-    with llm.tagged(board=bid):
+    from l3d.ai import guard
+    from l3d.twin import trail
+
+    verdict = guard.check_input(question)
+    if not verdict.allowed:
+        trail.record("guardrail.blocked", f"Blocked in the expert panel: {verdict.kind.replace('_', ' ')} ({verdict.by})",
+                     bid, after=dict(message=question[:500]), source=verdict.by, detail=dict(verdict=verdict.as_dict()))  # fmt: skip
+        return dict(
+            question=question,
+            answers=[],
+            by="Optwin safety rules",
+            combined=guard.blocked_message(verdict.kind),
+            blocked=True,
+            guard=verdict.as_dict(),
+        )
+    with llm.tagged(board=bid, feature="expert panel"):
         result = personas.panel(question, f, which, model)
-    service.save_llm_log()
+    calls = service.save_llm_log()
+    flags = []
+    for ans in (result.get("answers") or []) if calls else []:  # only AI-written answers need checking
+        found = guard.check_output(ans.get("answer") or "", bid, json.dumps(f, default=str), question)
+        if found:
+            ans["answer"] = (ans.get("answer") or "") + guard.flag_note(found)
+            flags += found
+    result["guard"] = dict(checked=True, input_ms=verdict.ms, rails=verdict.rails, flags=flags)
+    if calls:
+        cost = sum(c.get("cost_usd") or 0 for c in calls)
+        toks = sum((c.get("tokens_in") or 0) + (c.get("tokens_out") or 0) for c in calls)
+        trail.record("ai.answer", f"Expert panel answered: {toks:,} tokens, ${cost:.4f}", bid, source="expert panel",
+                     detail=dict(question=question[:500], calls=[c["id"] for c in calls], tokens=toks, cost_usd=round(cost, 5)))  # fmt: skip
+    if flags:
+        trail.record("guardrail.flagged", f"{len(flags)} unverified item(s) marked in the expert panel", bid,
+                     after=dict(flags=flags), source="grounding")  # fmt: skip
     return result

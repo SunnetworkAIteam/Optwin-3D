@@ -11,6 +11,7 @@ Every board is analysed by a background worker; progress is written to the store
 
 from __future__ import annotations
 
+import contextvars
 import json
 import logging
 import os
@@ -146,12 +147,13 @@ def _run(bid: str) -> None:
 
     started = time.time()
     try:
-        with llm.tagged(board=bid):  # every AI call below is counted against this board
+        with llm.tagged(board=bid, feature="extraction"):  # every AI call below is counted against this board
             if is_photo(board["file"]):
                 summary = _run_photo(bid, board, folder, prog)
             else:
                 summary = analyse_device(board["file"], folder, None, LIB, RULES, progress=prog)
         store.save_parts(bid, bom_mod.rows(analysis(bid)))
+        save_llm_log()  # first, so the trail entry for this measurement can list its AI calls and cost
         _version(bid, "Re-run" if board.get("run_of") else "Measured")
         store.set_analysis_seconds(bid, time.time() - started)
         store.set_status(bid, "ready", STEPS, f"{summary['components']} components detected", summary=summary)
@@ -164,10 +166,13 @@ def _run(bid: str) -> None:
         save_llm_log()
 
 
-def save_llm_log() -> None:
-    """Move the AI calls logged in memory into the store (shown on the Validation tab)."""
+def save_llm_log() -> list[dict]:
+    """Move the AI calls logged in memory into the store (shown on the Validation tab); returns them with their ids."""
+    saved = []
     for row in llm.drain_log():
-        store.log_llm(row)
+        row["id"] = store.log_llm(row)
+        saved.append(row)
+    return saved
 
 
 def add_board(
@@ -187,7 +192,7 @@ def add_board(
     if wait:
         _run(bid)
     else:
-        _pool.submit(_run, bid)
+        _pool.submit(contextvars.copy_context().run, _run, bid)  # keeps who started it
     return bid
 
 
@@ -199,7 +204,7 @@ def add_demo_board() -> str:
     _ensure_demo_stand_in()
     bid = store.new_board(DEMO_BOARD_NAME, path, note="demo", model="fake")
     accuracy.save_truth(bid, truth, source="sample PCB (known layout)")
-    _pool.submit(_run, bid)
+    _pool.submit(contextvars.copy_context().run, _run, bid)  # keeps who started it
     return bid
 
 
@@ -216,7 +221,7 @@ def recover_interrupted() -> int:
     ids = store.interrupted_boards()
     for bid in ids:
         store.set_status(bid, "queued", 0, "re-queued after a restart")
-        _pool.submit(_run, bid)
+        _pool.submit(contextvars.copy_context().run, _run, bid)  # keeps who started it
     return len(ids)
 
 
@@ -550,6 +555,9 @@ def edit_parts(bid: str, ops: list[dict], reason: str | None = None) -> dict:
         {"op": "add", "box": [x1, y1, x2, y2], "name", "type"}
         {"op": "move", "id", "box"}                 {"op": "board_size", "w_mm", "l_mm"}
     """
+    from l3d.twin import trail
+
+    before = trail.part_state(bid, [o["id"] for o in ops if "id" in o])  # for the audit trail
     folder = store.board_dir(bid)
     det = read_json(os.path.join(folder, "detections.json"))
     parts = det["parts"]
@@ -595,7 +603,9 @@ def edit_parts(bid: str, ops: list[dict], reason: str | None = None) -> dict:
             board_mm = [float(o["w_mm"]), float(o["l_mm"])]
     from l3d.twin import history
 
-    return rebuild_photo(bid, parts, board_mm=board_mm, reason=reason or history.describe_ops(ops))
+    out = rebuild_photo(bid, parts, board_mm=board_mm, reason=reason or history.describe_ops(ops))
+    trail.record_part_edits(bid, ops, before)  # after the rebuild, so each entry links to the version it made
+    return out
 
 
 def detections(bid: str) -> dict | None:
@@ -778,6 +788,7 @@ def rename(bid: str, comp_id: int, new_type: str | None = None, new_name: str | 
     folder = store.board_dir(bid)
     a = analysis(bid)
     c = _component(a, comp_id)
+    old = dict(type=c["type"], name=c.get("name"))
     if new_type:
         c["type"], c["type_confidence"], c["type_source"] = new_type, 1.0, "you"
         store.add_correction(bid, comp_id, "type", new_type)
@@ -793,6 +804,10 @@ def rename(bid: str, comp_id: int, new_type: str | None = None, new_name: str | 
     write_json(os.path.join(folder, "analysis.json"), a, indent=1, default=float)
     store.save_parts(bid, bom_mod.rows(a))
     _version(bid, f"Renamed #{comp_id}")
+    from l3d.twin import trail
+
+    trail.record("part.rename", f"Renamed #{comp_id} to {new_name or new_type}", bid, comp_id, old,
+                 dict(type=c["type"], name=c.get("name")))  # fmt: skip
     return c
 
 
@@ -808,7 +823,7 @@ def look(bid: str, question: str, cid: int | None = None) -> str:
         "You are a hardware engineer looking at a circuit board photo. Answer briefly and only from what you "
         "can see; say clearly if it cannot be seen. Question: " + question
     )
-    with llm.tagged(board=bid):
+    with llm.tagged(board=bid, feature="photo question"):
         text = llm.vision(model, img, prompt, max_tokens=800, cache=True, json_out=False)
     save_llm_log()
     return text

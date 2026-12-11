@@ -92,10 +92,11 @@ def _largest_free_mm2(L: Layout, occupied: np.ndarray) -> float:
     return round(float(area_cells) * (k * L.px) ** 2, 1)
 
 
-def usage(L: Layout) -> dict[str, Any]:
-    """How the board's area is used: parts vs free, and how crowded each of nine zones is."""
+def usage(L: Layout, occ: np.ndarray | None = None) -> dict[str, Any]:
+    """How the board's area is used: parts vs free, and how crowded each of nine zones is (``occ``: the occupied
+    mask of a scenario; default the twin as it is)."""
     region = L.region
-    occ = _occupied(L)
+    occ = _occupied(L) if occ is None else occ
     rows, cols = np.nonzero(region)
     r0, r1, c0, c1 = rows.min(), rows.max() + 1, cols.min(), cols.max() + 1
     zones = []

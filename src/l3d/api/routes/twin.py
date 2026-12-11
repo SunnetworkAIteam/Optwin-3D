@@ -42,6 +42,18 @@ def boards_home():
 
 
 # ------------------------------------------------------------------ part page
+@router.get("/boards/{bid}/parts/{pid}/provenance")
+def part_provenance(bid: str, pid: int):
+    """Where each of a part's numbers comes from: capture, scale, AI run (tokens, cost), heat model, your edits."""
+    require_board(bid, ready=True)
+    from l3d.twin import trail
+
+    try:
+        return trail.provenance(bid, pid)
+    except StopIteration:
+        raise HTTPException(404, "no such part") from None
+
+
 @router.get("/boards/{bid}/parts/{pid}/page")
 def part_page(bid: str, pid: int):
     """Everything for one part's dashboard."""
@@ -96,6 +108,118 @@ def whatif_check(bid: str, body: dict = Body(...)):
         raise HTTPException(400, f"send part, x_mm and y_mm ({e})") from e
 
 
+# ------------------------------------------------------------------ live scorecard and scenarios
+def _moves(body: dict) -> list[dict]:
+    moves = body.get("moves")
+    if not isinstance(moves, list):
+        raise HTTPException(400, "send moves: [{id, x_mm, y_mm}]")
+    return moves
+
+
+@router.post("/boards/{bid}/whatif/score")
+def whatif_score(bid: str, body: dict = Body(...)):
+    """The live scorecard: the twin now vs with ``moves`` (hottest point, parts over rating, free area, violations)."""
+    require_board(bid, ready=True)
+    from l3d.twin import assess
+
+    try:
+        return assess.scorecard(bid, _moves(body))
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@router.get("/boards/{bid}/scenarios")
+def list_scenarios(bid: str):
+    """Saved scenarios, newest first, each scored against the twin as it is now."""
+    require_board(bid, ready=True)
+    from l3d.twin import scenarios
+
+    return scenarios.list_all(bid)
+
+
+@router.post("/boards/{bid}/scenarios")
+def save_scenario(bid: str, body: dict = Body(...)):
+    """Save moves as a named scenario: ``{name, moves, note?}``."""
+    require_board(bid, ready=True)
+    from l3d.twin import scenarios
+
+    try:
+        return scenarios.save(bid, str(body.get("name") or ""), _moves(body), str(body.get("note") or ""))
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@router.delete("/boards/{bid}/scenarios/{sid}")
+def delete_scenario(bid: str, sid: str):
+    require_board(bid)
+    from l3d.twin import scenarios
+
+    try:
+        scenarios.delete(bid, sid)
+    except LookupError as e:
+        raise HTTPException(404, str(e)) from e
+    return dict(ok=True)
+
+
+@router.post("/boards/{bid}/scenarios/compare")
+def compare_scenarios(bid: str, body: dict = Body(...)):
+    """The twin now and up to four scenarios side by side: ``{ids: [...]}``."""
+    require_board(bid, ready=True)
+    from l3d.twin import scenarios
+
+    try:
+        return scenarios.compare(bid, [str(i) for i in body.get("ids") or []])
+    except LookupError as e:
+        raise HTTPException(404, str(e)) from e
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@router.post("/boards/{bid}/scenarios/{sid}/apply")
+def apply_scenario(bid: str, sid: str):
+    """Make a scenario's moves for real (one new version)."""
+    require_board(bid, ready=True)
+    from l3d.twin import scenarios
+
+    try:
+        return scenarios.apply(bid, sid)
+    except LookupError as e:
+        raise HTTPException(404, str(e)) from e
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+# ------------------------------------------------------------------ virtual validation
+@router.post("/boards/{bid}/validation")
+def run_validation(bid: str, body: dict | None = Body(None)):
+    """Run every check on the twin: findings, computed causes, fixes tested on the twin and a summary."""
+    require_board(bid, ready=True)
+    from l3d.twin import validate
+
+    return validate.run(bid, explain=(body or {}).get("explain", True) is not False)
+
+
+@router.get("/boards/{bid}/validation")
+def last_validation(bid: str):
+    """The last validation run, or ``null``."""
+    require_board(bid)
+    from l3d.twin import validate
+
+    return validate.last(bid)
+
+
+@router.get("/boards/{bid}/validation/report", response_class=HTMLResponse)
+def validation_report(bid: str):
+    """The last validation as a printable page."""
+    require_board(bid)
+    from l3d.twin import validate
+
+    try:
+        return validate.report_html(bid)
+    except LookupError as e:
+        raise HTTPException(404, str(e)) from e
+
+
 @router.get("/boards/{bid}/placement")
 def placement(bid: str):
     """How the board's area is used (parts vs free, crowded zones) and the placement rules you set."""
@@ -107,10 +231,18 @@ def placement(bid: str):
 def save_placement(bid: str, body: dict = Body(...)):
     """Save placement rules: ``min_gap_mm``, ``max_height_mm`` and ``keepouts`` (``x``, ``y``, ``w``, ``l`` in mm)."""
     require_board(bid, ready=True)
+    from l3d.twin import placement, trail
+
+    old = placement.rules(bid)
     try:
-        return twin.save_placement_rules(bid, body)
+        out = twin.save_placement_rules(bid, body)
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
+    new = out["rules"]
+    trail.record("rules.changed", "Placement rules changed: gap {} → {} mm, height limit {} → {} mm, {} → {} keep-outs".format(
+        old["min_gap_mm"], new["min_gap_mm"], old["max_height_mm"], new["max_height_mm"], len(old["keepouts"]),
+        len(new["keepouts"])), bid, before=old, after=dict(new))  # fmt: skip
+    return out
 
 
 @router.post("/boards/{bid}/whatif/apply")

@@ -82,8 +82,12 @@ def rename_board(bid: str, body: dict = Body(...)):
 
 @router.delete("/boards/{bid}")
 def delete_board(bid: str):
-    """Delete a board and its files."""
+    """Delete a board and its files (the audit trail keeps a record that it existed)."""
+    from l3d.twin import trail
+
+    b = store.get_board(bid) or {}
     store.delete_board(bid)
+    trail.record("board.deleted", f"Deleted {b.get('name') or bid}", bid, version=None, before=dict(name=b.get("name")))
     return dict(ok=True)
 
 

@@ -9,8 +9,8 @@ import contextlib
 import json
 import re
 
-from l3d import service
-from l3d.ai import llm
+from l3d import actor, service
+from l3d.ai import guard, llm
 from l3d.analysis.advisor import find_type
 from l3d.storage import store
 
@@ -490,7 +490,9 @@ def t_delete(s, part, board=None, **_):
     bid = resolve_board(board, s)
     cid = resolve_part(bid, part)
     if not cid or not service.detections(bid):
-        return dict(text="Components can only be deleted on PCBs imported from a 2D capture (3D models are measured directly).")
+        return dict(
+            text="Components can only be deleted on PCBs imported from a 2D capture (3D models are measured directly)."
+        )
     service.edit_parts(bid, [dict(op="delete", id=cid)])
     return dict(
         text=f"Deleted #{cid}. The 3D model and analysis are updated.",
@@ -731,7 +733,7 @@ SYSTEM = (
     "catalog values are typical estimates; say so when it matters. Keep tables from the tools when they help. "
     "Context.selected_part is the part the user has selected on the twin ('this part'); mention parts as '#id' so the "
     "twin can fly to them. For opinions across fields (heat, cost, manufacturing, reliability) use expert_panel. "
-    "Wording: always call an uploaded board a 'PCB' (\"this PCB\", \"your PCBs\", \"the PCB edge\") and a part a "
+    'Wording: always call an uploaded board a \'PCB\' ("this PCB", "your PCBs", "the PCB edge") and a part a '
     "'component'. Never use the words 'board', 'photo' or 'image' in replies; say 'PCB' and 'capture' instead. Use a "
     "professional, concise tone and American English."
 )
@@ -848,6 +850,7 @@ def _ai_chat(s, msg, sid):
         [(n, d, p, REQUIRED.get(n, [])) for n, d, p in SCHEMAS],
         execute,
     )
+    s["evidence"] = "\n".join(str(r) for r in results or []) + "\n" + json.dumps(ctx, default=str)
     if not text and results:
         text = results[-1]
     elif results and last.get("text") and last["text"] not in text:
@@ -878,10 +881,15 @@ def chat(msg, sid="default", board=None, part=None, layer=None, compare=None):
     s["part"], s["layer"] = part, layer
     s["compare"] = list(compare) if compare and len(compare) == 2 else None
     asked = msg
+    feature = "part chat" if part is not None else "assistant"
+    verdict = guard.check_input(asked)
+    if not verdict.allowed:
+        return _blocked(s, sid, asked, verdict, feature, part)
     msg = with_selection(msg, part)
     out, by = None, "built-in reader"
+    s["evidence"] = ""
     try:
-        with llm.tagged(session=sid, board=s.get("board")):  # count this answer's AI calls against the chat
+        with llm.tagged(session=sid, board=s.get("board"), feature=feature):  # count this answer's AI calls
             out, model = _ai_chat(s, msg, sid)
         if out:
             by = model
@@ -889,8 +897,14 @@ def chat(msg, sid="default", board=None, part=None, layer=None, compare=None):
         out = None
         by = f"built-in reader (AI failed: {type(e).__name__}: {str(e)[:80]})"
     finally:
+        calls = []
         with contextlib.suppress(Exception):
-            service.save_llm_log()
+            calls = [c for c in service.save_llm_log() if c.get("request_id") in (None, actor.request_id())]
+    flags = []
+    if out and calls:  # an AI wrote this answer: check it against the twin before showing it
+        flags = guard.check_output(out.get("text") or "", s.get("board"), s.get("evidence") or "", asked)
+        if flags:
+            out["text"] = (out.get("text") or "") + guard.flag_note(flags)
     if not out and s["compare"]:
         out = dict(text=compare_brief(*s["compare"]))
     if not out:
@@ -903,7 +917,43 @@ def chat(msg, sid="default", board=None, part=None, layer=None, compare=None):
     out["by"] = by
     out.setdefault("viewer", None)
     out["focus"] = _first_part_mentioned(out, s.get("board"))
+    out["guard"] = dict(checked=True, input_ms=verdict.ms, rails=verdict.rails, flags=flags)
+    _trail_answer(s, sid, asked, feature, part, by, calls, flags, verdict)
     return out
+
+
+def _blocked(s, sid, asked, verdict, feature, part):
+    """A message the input rails stopped: answer with the reason, save it to the chat and the audit trail."""
+    from l3d.twin import trail
+
+    text = guard.blocked_message(verdict.kind)
+    vb = s.get("board")
+    store.log_chat(sid, "user", asked, board=vb)
+    store.log_chat(sid, "assistant", text, meta=dict(by="Optwin safety rules", blocked=verdict.kind), board=vb)
+    trail.record("guardrail.blocked", f"Blocked in the {feature}: {verdict.kind.replace('_', ' ')} ({verdict.by})", vb,
+                 part, after=dict(message=asked[:500]), source=verdict.by,
+                 detail=dict(session=sid, verdict=verdict.as_dict()))  # fmt: skip
+    return dict(text=text, viewer=None, by="Optwin safety rules", focus=None,
+                guard=dict(blocked=True, kind=verdict.kind, by=verdict.by, input_ms=verdict.ms, rails=verdict.rails))  # fmt: skip
+
+
+def _trail_answer(s, sid, asked, feature, part, by, calls, flags, verdict):
+    """Audit trail: an AI answer, with what it cost and how the safety checks went."""
+    if not calls:
+        return
+    from l3d.twin import trail
+
+    bid = s.get("board")
+    cost = sum(c.get("cost_usd") or 0 for c in calls)
+    toks = sum((c.get("tokens_in") or 0) + (c.get("tokens_out") or 0) for c in calls)
+    detail = dict(session=sid, question=asked[:500], calls=[c["id"] for c in calls], tokens=toks,
+                  cost_usd=round(cost, 5), rails=verdict.rails, input_ms=verdict.ms)  # fmt: skip
+    trail.record("ai.answer", f"{feature.capitalize()} answered with {by}: {toks:,} tokens, ${cost:.4f}", bid, part,
+                 source=by, detail=detail)  # fmt: skip
+    if flags:
+        trail.record("guardrail.flagged", f"{len(flags)} unverified item(s) marked in the answer: "
+                     + ", ".join(f["value"] for f in flags), bid, part, after=dict(flags=flags), source="grounding",
+                     detail=dict(session=sid))  # fmt: skip
 
 
 def _first_part_mentioned(out, bid):

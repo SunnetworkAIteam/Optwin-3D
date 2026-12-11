@@ -43,7 +43,26 @@ def snapshot(bid: str, reason: str) -> int | None:
     a = service.analysis(bid)
     rows = [{k: r.get(k) for k in _KEEP} for r in bom_page.rows(a, bid, service.LIB)]
     digest = hashlib.sha1(json.dumps(rows, sort_keys=True, default=str).encode()).hexdigest()
-    return store.add_twin_version(bid, reason, digest, rows, _stats(rows, a))
+    prev = store.twin_versions(bid)
+    stats = _stats(rows, a)
+    n = store.add_twin_version(bid, reason, digest, rows, stats)
+    if n is not None:
+        _trail_version(bid, n, reason, prev[-1]["stats"] if prev else None, stats)
+    return n
+
+
+def _trail_version(bid: str, n: int, reason: str, before: dict | None, after: dict) -> None:
+    """Audit trail: a new version, with the headline numbers before and after; a measurement also lists the AI run."""
+    from l3d.twin import trail
+
+    if reason in ("Measured", "Re-run"):
+        calls = [c for c in store.llm_calls(board=bid) if c["session"] is None]
+        ai = trail._call_totals(calls)
+        trail.record("board.measured", f"{reason}: {after.get('parts')} parts found"
+                     + (f" with {', '.join(ai['models'])}, ${ai['cost_usd']:.3f}" if ai["calls"] else ""),
+                     bid, version=n, after=after, detail=dict(ai=ai))  # fmt: skip
+    else:
+        trail.record("version.saved", f"Version {n}: {reason}", bid, version=n, before=before, after=after)
 
 
 def safe_snapshot(bid: str, reason: str) -> None:
