@@ -3,7 +3,7 @@
 // day) and what needs attention. Also the scan screen while a new board is measured, the PCB switcher in the top bar,
 // and the polling that opens a PCB when it is ready.
 import { api } from "../core/api.js";
-import { $, $$, ago, crumbs, esc, num, toast } from "../core/dom.js";
+import { $, $$, ago, crumbs, esc, friendlyError, num, toast } from "../core/dom.js";
 import { go, onPage, where } from "../core/router.js";
 import { S } from "../core/state.js";
 import { addMsg, send } from "./chat.js";
@@ -14,10 +14,12 @@ const SCAN_REVEAL_MS = 1600; // how long the found parts stay on the scan before
 let refreshTimer = null;
 
 export function srcBadge(b) {
-  return b.source === "photo" ? '<span class="src">Photo</span>' : '<span class="src">3D file</span>';
+  return b.source === "photo" ? '<span class="src">2D capture</span>' : '<span class="src">3D model</span>';
 }
 
 const isBusy = (b) => b.status === "queued" || b.status === "processing";
+/** The list/card picture: the analysis picture when ready, else the uploaded capture (none for 3D models). */
+const thumb = (b, x) => x.picture || (b.source === "photo" ? `/api/boards/${b.id}/image/input.jpg` : null);
 const isBad = (b) => b.status === "failed" || b.status === "rejected";
 
 /** Reload boards and parts; open a board that just finished if one is wanted. */
@@ -37,15 +39,15 @@ export async function refresh() {
       S.wanted = null;
       await revealParts(w);
       hideScan();
-      toast(`${w.name} is ready`);
+      toast(`${w.name} is ready to review`);
       go(`/twin/${w.id}`);
       addMsg(
         "bot",
-        `**${esc(w.name)}** is ready: ${w.parts} parts, ${w.free_pct}% free, hottest about ${w.max_temp_c} °C. Click any part, switch on a layer, or ask me anything.`,
+        `**${esc(w.name)}** is ready: ${w.parts} components, ${w.free_pct}% available area, peak temperature about ${w.max_temp_c} °C. Select any component, enable a layer, or ask me anything.`,
       );
     } else if (w && isBad(w)) {
       S.wanted = null;
-      toast(`${w.name}: ${w.message}`, 6000);
+      toast(`${w.name}: ${friendlyError(w.message)}`, 6000);
     }
   }
   clearTimeout(refreshTimer);
@@ -63,7 +65,7 @@ try {
 }
 let home = { cards: {}, month: null, activity: [], attention: [] }; // extras from /api/home
 
-const KIND = { photo: "Photo", "3d": "3D file" };
+const KIND = { photo: "2D capture", "3d": "3D model" };
 /** "just now", "5 min ago", "3 h ago", "yesterday", "on Dec 1". */
 function when(t) {
   const d = Date.now() / 1000 - t;
@@ -84,18 +86,20 @@ const CUBE = '<svg class="bc-ph" viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-
 
 function cardHtml(b) {
   const x = home.cards[b.id] || {};
-  const kind = b.note === "demo" ? "Demo" : KIND[b.source] || "3D file";
-  const status = isBusy(b) ? ["run", "Measuring"] : isBad(b) ? ["bad", "Stopped"] : ["ok", "Ready"];
-  const pic = x.picture || (isBusy(b) ? `/api/boards/${b.id}/image/input.jpg` : null);
+  const kind = b.note === "demo" ? "Sample" : KIND[b.source] || "3D model";
+  const status = isBusy(b) ? ["run", "Processing"] : isBad(b) ? ["bad", "Stopped"] : ["ok", "Ready"];
+  const pic = thumb(b, x);
   const progress = isBusy(b) ? Math.round((100 * (b.step || 0)) / (b.steps || 8)) : 0;
   const meta =
     b.status === "ready"
-      ? `<span><b>${b.parts ?? "–"}</b> parts</span><span><b>${num(b.size?.[0], 0)} × ${num(b.size?.[1], 0)}</b> mm</span>${
+      ? `<span><b>${b.parts ?? "–"}</b> components</span><span><b>${num(b.size?.[0], 0)} × ${num(b.size?.[1], 0)}</b> mm</span>${
           x.est_cost != null
-            ? `<span title="Sum of unit cost × quantity; typical prices until you enter real ones"><b>${money(x.est_cost)}</b> est. cost</span>`
+            ? `<span title="Sum of unit cost × quantity. Typical estimates are used until you enter actual prices."><b>${money(x.est_cost)}</b> est. cost</span>`
             : ""
         }`
-      : `<span>${esc(b.message || (isBusy(b) ? "Waiting to start" : "Could not be measured"))}${isBusy(b) ? `, step ${b.step || 0} of ${b.steps || 8}` : ""}</span>`;
+      : isBad(b)
+        ? `<span class="bc-err" title="${esc(b.message || "")}">${esc(friendlyError(b.message))}</span>`
+        : `<span>${esc(b.message || "Queued")}, step ${b.step || 0} of ${b.steps || 8}</span>`;
   return `<article class="bcard ${b.id === S.current ? "sel" : ""}" tabindex="0" data-id="${b.id}">
     <div class="bc-th ${pic ? "" : "noimg"}">${pic ? `<img src="${pic}" alt="" loading="lazy" onerror="this.parentNode.classList.add('noimg');this.remove()">` : ""}${CUBE}
       <span class="bc-st ${status[0]}"><i></i>${status[1]}</span><span class="bc-kind">${kind}</span>
@@ -110,27 +114,28 @@ function cardHtml(b) {
 /** One PCB as a row of the list: picture, name, status and the numbers people compare. */
 function rowHtml(b) {
   const x = home.cards[b.id] || {};
-  const kind = b.note === "demo" ? "demo" : KIND[b.source] || "3D file";
+  const kind = b.note === "demo" ? "Sample" : KIND[b.source] || "3D model";
   const status = isBusy(b)
-    ? ["run", `Measuring ${b.step || 0} of ${b.steps || 8}`]
+    ? ["run", `Processing ${b.step || 0} of ${b.steps || 8}`]
     : isBad(b)
       ? ["bad", "Stopped"]
       : ["ok", "Ready"];
-  const pic = x.picture || (isBusy(b) ? `/api/boards/${b.id}/image/input.jpg` : null);
+  const pic = thumb(b, x);
   const ready = b.status === "ready";
   const sub = [
     kind,
     ready && b.size ? `${num(b.size[0], 0)} × ${num(b.size[1], 0)} mm` : null,
-    ready ? (b.note === "demo" || b.model === "fake" ? null : b.model) : b.message, // the demo has no real AI model
+    ready ? (b.note === "demo" || b.model === "fake" ? null : b.model) : isBad(b) ? null : b.message, // the demo has no real AI model
   ]
     .filter(Boolean)
     .map(esc)
     .join(" · ");
+  const err = isBad(b) ? ` · <span class="br-err" title="${esc(b.message || "")}">${esc(friendlyError(b.message))}</span>` : "";
   const cov = x.coverage != null ? Math.round(x.coverage * 100) : null;
   const dash = '<span class="dim">–</span>';
   return `<tr class="brow ${b.id === S.current ? "sel" : ""}" tabindex="0" data-id="${b.id}">
     <td><div class="br-pcb"><div class="br-th ${pic ? "" : "noimg"} ${isBad(b) ? "bad" : ""}">${pic ? `<img src="${pic}" alt="" loading="lazy" onerror="this.parentNode.classList.add('noimg');this.remove()">` : ""}${CUBE}</div>
-      <div><b class="nm">${esc(b.name)}</b><small>${sub}</small></div></div></td>
+      <div><b class="nm" title="${esc(b.name)}">${esc(b.name)}</b><small>${sub}${err}</small></div></div></td>
     <td><span class="pill ${status[0] === "ok" ? "ok" : status[0] === "bad" ? "fail" : "run"}">${status[1]}</span></td>
     <td class="num">${ready ? (b.parts ?? "–") : dash}</td>
     <td>${cov != null ? `<span class="cbar"><i style="width:${cov}%"></i></span>${cov}%` : dash}</td>
@@ -142,7 +147,7 @@ function rowHtml(b) {
 
 function partRowHtml(p) {
   return `<tr class="brow" tabindex="0" data-pid="${p.id}">
-    <td><div class="br-pcb"><div class="br-th noimg">${CUBE}</div><div><b>${esc(p.name)}</b><small>Single part · ${esc(p.type)}</small></div></div></td>
+    <td><div class="br-pcb"><div class="br-th noimg">${CUBE}</div><div><b>${esc(p.name)}</b><small>Component · ${esc(p.type)}</small></div></div></td>
     <td colspan="5" class="dim">${num(p.w)} × ${num(p.d)} × ${num(p.h)} mm · ${num(p.heat_w)} W · click to find where it fits</td>
     <td></td><td class="menu-cell"><button class="more" data-pdel="${p.id}" aria-label="Delete ${esc(p.name)}">✕</button></td></tr>`;
 }
@@ -153,10 +158,10 @@ const asList = (rows) => `<table class="ws-tbl"><thead>${TABLE_HEAD}</thead><tbo
 function partCardHtml(p) {
   return `<article class="bcard part" tabindex="0" data-pid="${p.id}">
     <div class="bc-th noimg"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></svg>
-      <span class="bc-kind">Single part</span></div>
+      <span class="bc-kind">Component</span></div>
     <div class="bc-bd"><div class="bc-nm"><b>${esc(p.name)}</b><button class="more" data-pdel="${p.id}" aria-label="Delete ${esc(p.name)}">✕</button></div>
       <div class="bc-meta"><span>${esc(p.type)}</span><span><b>${num(p.w)} × ${num(p.d)} × ${num(p.h)}</b> mm</span><span><b>${num(p.heat_w)}</b> W</span></div>
-      <div class="bc-foot">Click to find where it fits</div></div></article>`;
+      <div class="bc-foot">Click to find compatible placements</div></div></article>`;
 }
 
 export function drawBoards() {
@@ -164,7 +169,11 @@ export function drawBoards() {
   const match = (b) => !f || b.name.toLowerCase().includes(f);
   const count = { all: S.boards.length, ready: 0, busy: 0, comments: 0, parts: S.parts.length };
   for (const b of S.boards) for (const k of ["ready", "busy", "comments"]) if (pick[k](b)) count[k]++;
-  for (const [k, n] of Object.entries(count)) $(`#n-${k}`).textContent = n;
+  for (const [k, n] of Object.entries(count)) {
+    const el = $(`#n-${k}`);
+    el.textContent = n;
+    el.classList.toggle("zero", !n);
+  }
   $$("#b-tabs button").forEach((b) => b.classList.toggle("on", b.dataset.f === view));
   $$("#b-view button").forEach((b) => b.classList.toggle("on", b.dataset.v === layout));
   const grid = $("#boards");
@@ -174,7 +183,7 @@ export function drawBoards() {
     const list = S.parts.filter((p) => !f || p.name.toLowerCase().includes(f));
     grid.innerHTML = wrap(
       list.map(layout === "grid" ? partCardHtml : partRowHtml).join(""),
-      f ? "No part matches that name." : "No single parts yet. Add one under Other ways to start.",
+      f ? "No components match your search." : "No components yet. Add one under More import options.",
     );
     return;
   }
@@ -183,10 +192,10 @@ export function drawBoards() {
   grid.innerHTML = wrap(
     list.map(layout === "grid" ? cardHtml : rowHtml).join(""),
     f
-      ? "No PCB matches that name."
+      ? "No PCBs match your search."
       : view === "all"
-        ? "No PCBs yet. Drop a board photo above to start."
-        : "Nothing here.",
+        ? "No PCBs yet. Upload a capture above to get started."
+        : "No PCBs in this view.",
   );
 }
 const emptyHtml = (text) => `<p class="bp-empty">${text}</p>`;
@@ -237,7 +246,7 @@ $("#boards").addEventListener("click", async (e) => {
   if (act === "delete") {
     if (!e.target.dataset.armed) {
       e.target.dataset.armed = 1;
-      e.target.textContent = "Delete for good?";
+      e.target.textContent = "Delete permanently?";
       return;
     }
     await api(`/api/boards/${id}`, { method: "DELETE" });
@@ -252,7 +261,7 @@ $("#boards").addEventListener("click", async (e) => {
     S.wanted = id;
     startScan(null, b.source === "photo", `/api/boards/${id}/image/input.jpg`);
     drawScan(b);
-  } else toast(b ? b.message || "Still being analyzed" : "No such PCB");
+  } else toast(b ? b.message || "Still processing" : "PCB not found");
 });
 $("#boards").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && e.target.matches(".bcard, .brow")) e.target.click();
@@ -264,7 +273,7 @@ function openMenu(card, b) {
     "beforeend",
     `<div class="h-menu" role="menu">
       <button data-act="rename">Rename</button>
-      ${b.status === "ready" ? '<button data-act="bom">Open the BOM</button>' : ""}
+      ${b.status === "ready" ? '<button data-act="bom">Open BOM</button>' : ""}
       <button data-act="delete" class="danger">Delete</button></div>`,
   );
 }
@@ -304,7 +313,7 @@ async function partClick(e, card) {
   }
   const p = S.parts.find((x) => x.id === card.dataset.pid);
   const bid = S.current || latestReady();
-  if (!bid) return toast("Add a PCB first");
+  if (!bid) return toast("No PCBs yet. Import one to begin.");
   go(`/twin/${bid}`);
   send(`Where should I mount the ${p.name}?`);
 }
@@ -317,15 +326,15 @@ const latestReady = () => S.boards.filter((b) => b.status === "ready").at(-1)?.i
 // ------------------------------------------------------------------ this month, recent activity, needs attention
 const DOT = { ready: "g", comment: "o", prices: "p", inspection: "r", failed: "r", version: "b" };
 const TODO = {
-  comments: (x) => [`${x.n} open comment${x.n > 1 ? "s" : ""}`, "Reply or resolve them", "Open", "o"],
+  comments: (x) => [`${x.n} open comment${x.n > 1 ? "s" : ""}`, "Reply to or resolve open threads", "Review", "o"],
   check: (x) => [
-    `${x.n} part${x.n > 1 ? "s" : ""} to check`,
-    "Low confidence; confirm them in Photo and edit",
-    "Check",
+    `${x.n} component${x.n > 1 ? "s" : ""} to verify`,
+    "Low confidence; verify them in Capture & edit",
+    "Verify",
     "y",
   ],
-  prices: () => ["Prices estimated", "Add real prices for a true BOM cost", "Edit BOM", "g"],
-  missing: (x) => [`${x.n} missing part${x.n > 1 ? "s" : ""}`, "From the last inspection", "View", "r"],
+  prices: () => ["Estimated pricing", "Enter actual prices for an accurate BOM cost", "Edit BOM", "g"],
+  missing: (x) => [`${x.n} missing component${x.n > 1 ? "s" : ""}`, "Found in the latest inspection", "View", "r"],
 };
 
 async function drawHome() {
@@ -356,7 +365,7 @@ async function drawHome() {
         return `<li><span class="tg ${tone}">${tag}</span><div><b>${esc(x.board_name)}</b><span>${sub}</span></div>
           <button class="btn sm" data-go="${x.go}" data-kind="${x.kind}">${act}</button></li>`;
       })
-      .join("") || '<li class="bp-none">All clear. Nothing needs your attention.</li>';
+      .join("") || '<li class="bp-none">All clear. No action required.</li>';
 }
 
 // History: every event, newest first, grouped by day, with a filter by kind
@@ -387,7 +396,7 @@ function drawHistory() {
       : `<b>${esc(a.board_name)}</b> ${esc(a.text)}`;
     html += `<div class="ev" data-go="/${a.kind === "version" ? "bom" : "twin"}/${a.board}"><i class="dot ${DOT[a.kind] || "g"}"></i><span>${text}</span><time>${when(a.t)}</time></div>`;
   }
-  $("#b-activity").innerHTML = html || '<p class="bp-none">Nothing here yet.</p>';
+  $("#b-activity").innerHTML = html || '<p class="bp-none">No activity yet.</p>';
 }
 $$("#h-filter button").forEach(
   (b) =>
@@ -454,11 +463,11 @@ main.addEventListener("drop", async (e) => {
 
 // ------------------------------------------------------------------ scan screen while a board is measured
 const STEPS = [
-  [2, "Photo read and checked", "Is it a circuit board, and sharp enough?"],
-  [3, "Finding parts", ""],
-  [4, "Second look at uncertain parts", ""],
-  [6, "Measuring heights, heat and free space", ""],
-  [8, "Building the 3D board", ""],
+  [2, "Validating input", "Checking that the capture is a PCB and the resolution is sufficient"],
+  [3, "Detecting components", ""],
+  [4, "Verifying low-confidence detections", ""],
+  [6, "Computing height, thermal and clearance data", ""],
+  [8, "Generating digital twin", ""],
 ];
 let scanPreview = null; // object URL of the file just added, shown while it is measured
 
@@ -488,8 +497,11 @@ function drawScan(b) {
   if (b) $("#scan-name").textContent = b.name;
   const state = $("#scan-state");
   state.className = "chip " + (b && isBad(b) ? "bad" : b?.status === "ready" ? "ok" : "warn");
-  state.textContent = b && isBad(b) ? "Stopped" : b?.status === "ready" ? "Ready" : "Measuring";
-  if (b && isBad(b)) $("#scan-note").textContent = b.message || "The analysis stopped.";
+  state.textContent = b && isBad(b) ? "Stopped" : b?.status === "ready" ? "Ready" : "Processing";
+  if (b && isBad(b)) {
+    $("#scan-note").textContent = b.message ? friendlyError(b.message) : "Processing stopped unexpectedly.";
+    $("#scan-note").title = b.message || "";
+  }
   $("#scan-steps").innerHTML = STEPS.map(([at, title, hint], i) => {
     const prevAt = i ? STEPS[i - 1][0] : 0;
     const cls = step >= at ? "done" : step > prevAt || (i === 0 && b && isBusy(b)) ? "now" : "next";
@@ -498,7 +510,7 @@ function drawScan(b) {
   }).join("");
   $("#scan-count").innerHTML =
     b?.status === "ready"
-      ? `<span><b>${b.parts}</b> parts found</span><span><b>${b.free_pct}%</b> free board area</span>`
+      ? `<span><b>${b.parts}</b> components detected</span><span><b>${b.free_pct}%</b> available PCB area</span>`
       : "";
 }
 
@@ -539,7 +551,7 @@ function hideScan() {
 }
 $("#scan-hide").onclick = () => {
   hideScan();
-  toast("Still measuring. The PCB opens by itself when it is ready.");
+  toast("Still processing. The PCB will open automatically when it's ready.");
 };
 
 // ------------------------------------------------------------------ the board switcher in the top bar

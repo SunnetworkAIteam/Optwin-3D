@@ -117,7 +117,7 @@ def replace(L, target_id, new):
         checks.append(("Space", "ok", msg + f", {clear} mm clearance kept"))
     else:
         names = ", ".join(f"#{b} {L.comp(b).get('ref') or L.comp(b)['type']}" for b in blockers[:5])
-        checks.append(("Space", "fail", f"needs {A1 - A0:+.0f} mm²; in place it would hit {names or 'the board edge'}"))
+        checks.append(("Space", "fail", f"needs {A1 - A0:+.0f} mm²; in place it would hit {names or 'the PCB edge'}"))
         alt, _ = L.place(w1, d1, new["type"], exclude=c["id"], heat_w=P1)
         if alt:
             reasons.append(
@@ -192,12 +192,12 @@ def replace(L, target_id, new):
             (
                 "Height",
                 "warn",
-                f"{h0:g} → {h1:g} mm, taller than anything on the board now ({tallest:g} mm): "
+                f"{h0:g} → {h1:g} mm, taller than any current component on the PCB ({tallest:g} mm): "
                 "check the enclosure lid, airflow and heatsink clearance",
             )
         )
     else:
-        checks.append(("Height", "ok", f"{h0:g} → {h1:g} mm (tallest part on the board {tallest:g} mm)"))
+        checks.append(("Height", "ok", f"{h0:g} → {h1:g} mm (tallest component on the PCB {tallest:g} mm)"))
     # ---- placement / electrical rules at this position
     edge = float(L.edge_dist[int(c["row"]), int(c["col"])]) if fits else (alt[0]["edge_mm"] if alt else None)
     if t_new.get("edge") and edge is not None:
@@ -292,7 +292,7 @@ def mount(L, part, near=None, side=None, n_best=3):
         need = (part["w"] + 2 * info["clearance_mm"], part["d"] + 2 * info["clearance_mm"])
         reasons += make_room_ideas(L, need)
         return dict(
-            verdict=f"No free spot of {need[0]:.1f} × {need[1]:.1f} mm on this board.",
+            verdict=f"No available area of {need[0]:.1f} × {need[1]:.1f} mm on this PCB.",
             options=[],
             reasons=reasons,
             answer="no",
@@ -393,7 +393,7 @@ def riser_check(L, width_mm=6.35):
         L.s["free_area_mm2"] - float((band & (ndi.binary_dilation(L.labels > 0, iterations=1) == 0)).sum() * L.px**2),
     )
     reasons = [
-        f"A {width_mm:g} mm riser frame on all edges covers {lost:.0f} mm² of the board edge band.",
+        f"A {width_mm:g} mm riser frame on all edges covers {lost:.0f} mm² of the PCB edge band.",
         f"Free space drops from about {L.s['free_area_mm2']:.0f} to {free_after:.0f} mm².",
     ]
     if hits:

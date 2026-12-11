@@ -79,7 +79,7 @@ def _rule_based(key: str, f: dict[str, Any]) -> str:
     """An answer built from the facts alone (no AI model needed)."""
     if key == "thermal":
         if not f["hottest"]:
-            return "No temperature estimates on this board."
+            return "No temperature estimates available for this PCB."
         h = f["hottest"][0]
         tight = f["smallest_margin"][0] if f["smallest_margin"] else None
         tight_txt = (
@@ -88,7 +88,7 @@ def _rule_based(key: str, f: dict[str, Any]) -> str:
             else ""
         )
         return (
-            f"Hottest part: {h['ref']} {h['name']} at about {h['temp_c']:g} °C; the board makes about "
+            f"Hottest part: {h['ref']} {h['name']} at about {h['temp_c']:g} °C; the PCB dissipates about "
             f"{f['total_heat_w']:g} W in total (estimates).{tight_txt} Keep airflow over the hottest zone and avoid "
             "placing heat-sensitive parts next to it."
         )
@@ -96,7 +96,7 @@ def _rule_based(key: str, f: dict[str, Any]) -> str:
         tall = f["tallest"][0] if f["tallest"] else None
         return (
             f"{f['parts']} parts of {f['part_types']} types on a "
-            f"{f['board_size_mm'][0]:g} × {f['board_size_mm'][1]:g} mm board, {f['free_space_pct']}% free."
+            f"{f['board_size_mm'][0]:g} × {f['board_size_mm'][1]:g} mm PCB, {f['free_space_pct']}% available area."
             + (
                 f" Tallest: {tall['ref']} {tall['name']} at {tall['h_mm']:g} mm, so check case clearance."
                 if tall

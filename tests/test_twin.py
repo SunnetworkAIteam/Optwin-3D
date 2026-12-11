@@ -271,7 +271,7 @@ def test_old_product_name_follows_the_new_default(client):
 
     store.set_settings(dict(brand="Optiq", tagline="From photo to digital twin"))
     s = client.get("/api/settings").json()
-    assert s["brand"] == "Optwin" and s["tagline"] == "A digital twin you can feel"
+    assert s["brand"] == "Optwin" and s["tagline"] == "From capture to production-ready digital twin"
     store.set_settings(dict(brand="Board Lab"))  # a name someone chose stays
     assert client.get("/api/settings").json()["brand"] == "Board Lab"
 

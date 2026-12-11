@@ -105,6 +105,6 @@ def describe_ops(ops: list[dict[str, Any]]) -> str:
             "delete": f"Deleted #{o.get('id')}",
             "rename": f"Renamed #{o.get('id')}",
             "add": "Added a part",
-            "board_size": "Set the board size",
+            "board_size": "Set the PCB size",
         }.get(str(o.get("op")), "Edited")
     return "Edited " + ", ".join(f"{kinds.count(k)} {k}" for k in dict.fromkeys(kinds))

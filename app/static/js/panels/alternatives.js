@@ -13,7 +13,7 @@ export async function loadAlternatives(id) {
     `<h4 class="sec">Alternatives for #${id} · ${esc(r.current.type)} (${esc(r.current.size)} mm, ~${num(r.current.temp_c)} °C)</h4>
     ${
       r.rows.length
-        ? `<table class="tbl"><tr><th>Option</th><th>Space saved</th><th>Height</th><th>Est. °C</th><th>Verdict</th><th></th></tr>` +
+        ? `<table class="tbl"><tr><th>Option</th><th>Area saved</th><th>Height</th><th>Est. °C</th><th>Verdict</th><th></th></tr>` +
           r.rows
             .map(
               (
@@ -22,11 +22,11 @@ export async function loadAlternatives(id) {
       ${x.problems.length ? `<div class="note" style="color:var(--warn)">${x.problems.map(esc).join("<br>")}</div>` : ""}</td>
       <td>${x.area_saved_mm2 > 0 ? "+" : ""}${num(x.area_saved_mm2, 0)} mm²</td><td>${x.height_change_mm > 0 ? "+" : ""}${num(x.height_change_mm)} mm</td>
       <td>${num(x.T_new, 0)}</td><td><span class="pill ${cls[x.answer]}">${esc(x.answer)}</span></td>
-      <td><button class="btn sm" data-chk="${esc(x.size.replace(/ /g, ""))}" data-type="${esc(S.skus.find((s) => s.id === x.id)?.type || r.current.type)}" data-name="${esc(x.name)}">Full check</button></td></tr>`,
+      <td><button class="btn sm" data-chk="${esc(x.size.replace(/ /g, ""))}" data-type="${esc(S.skus.find((s) => s.id === x.id)?.type || r.current.type)}" data-name="${esc(x.name)}">Full analysis</button></td></tr>`,
             )
             .join("") +
           "</table>"
-        : `<p class="note">No catalog entries for a ${esc(r.current.type)} yet — add them below.</p>`
+        : `<p class="note">No catalog entries for a ${esc(r.current.type)} yet. Add them below.</p>`
     }`;
   $$("#alt-part [data-chk]").forEach(
     (b) =>
@@ -70,7 +70,7 @@ export async function drawSkus() {
         $$("input", tr).forEach((i) => (item[i.dataset.k] = i.value));
         try {
           await api("/api/skus", { method: "PUT", json: item });
-          toast("Saved");
+          toast("Catalog entry saved");
         } catch (e) {
           toast(e.message);
         }
@@ -86,7 +86,7 @@ export async function drawSkus() {
 }
 $("#sku-filter").oninput = drawSkus;
 $("#sku-add").onclick = () => {
-  modal(`<h3>Add an alternative part</h3>
+  modal(`<h3>Add an alternative component</h3>
     ${[
       ["name", "Name (e.g. Intel LGA1851 socket)"],
       ["function", "Function (e.g. CPU socket, Memory, Storage, VRM)"],
@@ -94,7 +94,7 @@ $("#sku-add").onclick = () => {
     ]
       .map(([k, l]) => `<div class="field"><label>${l}</label><input id="n-${k}"></div>`)
       .join("")}
-    <div class="field"><label>Part type</label><select id="n-type">${Object.keys(S.lib)
+    <div class="field"><label>Component type</label><select id="n-type">${Object.keys(S.lib)
       .sort()
       .map((t) => `<option>${esc(t)}</option>`)
       .join("")}</select></div>
@@ -110,7 +110,7 @@ $("#sku-add").onclick = () => {
       await api("/api/skus", { method: "PUT", json: it });
       closeModal();
       drawSkus();
-      toast("Added");
+      toast("Catalog entry added");
     } catch (e) {
       toast(e.message);
     }

@@ -408,7 +408,7 @@ def analyse_device(model_path, out_dir, parts_json=None, lib=None, rules=None, p
     os.makedirs(os.path.join(out_dir, "views"), exist_ok=True)
     name = os.path.basename(out_dir.rstrip("/\\"))
     named = None
-    say(1, "reading the 3D file")
+    say(1, "Reading the 3D model")
     if modelio.is_scan(model_path):  # already a LiDAR / 3D scan: use it as it is
         P_mm = modelio.load_points_mm(model_path)
         ext = np.ptp(P_mm, 0)
@@ -426,12 +426,12 @@ def analyse_device(model_path, out_dir, parts_json=None, lib=None, rules=None, p
         is_board = True
         named = modelio.read_named_parts(model_path, lib.keys())
         sc = scanner_for(mesh)
-        say(2, f"virtual 3D scan ({sc['name']})")
+        say(2, f"Running virtual 3D scan ({sc['name']})")
         P_mm, info = virtual_scan(
             mesh, noise_mm=sc["noise_mm"], min_voxel_mm=sc["min_voxel_mm"], max_points=sc["max_points"]
         )
     io.save_ply(os.path.join(out_dir, "scan.ply"), P_mm / 1000.0)
-    say(3, f"cleaning and straightening {len(P_mm):,} points")
+    say(3, f"Cleaning and aligning {len(P_mm):,} points")
     P = P_mm / 1000.0
     P = P[pp.clean(P)]
     A, T = pp.align(P)
@@ -439,7 +439,7 @@ def analyse_device(model_path, out_dir, parts_json=None, lib=None, rules=None, p
     sp, nz = pp.point_spacing(A), pp.noise_sigma(A)
     Aw = pp.denoise(A)
     px = max(0.6 * sp, pp.extents(A).max() / 1600)
-    say(4, "six 2D depth views")
+    say(4, "Generating six 2D depth views")
     depths, geoms, faces = {}, {}, {}
     for v in FACES:
         d, _, g = project(Aw, v, FACES, px, sp, max(2.5 * sp, 5 * nz), see_through=not is_board)
@@ -456,7 +456,7 @@ def analyse_device(model_path, out_dir, parts_json=None, lib=None, rules=None, p
     contact_sheet(
         depths, f"{name}: six 2D depth views made from the 3D scan", os.path.join(out_dir, "contact_sheet.png")
     )
-    say(5, "finding and measuring parts")
+    say(5, "Detecting and measuring components")
 
     def comp_area(r):
         """Total part area on a face (ignoring header pins and face-sized blobs), to pick the main face."""
@@ -472,11 +472,11 @@ def analyse_device(model_path, out_dir, parts_json=None, lib=None, rules=None, p
         c["type_guess"], c["type_source"] = c["type"], "shape match"
     unseen = []
     if named:
-        say(5, f"matching {len(named)} named parts from the file")
+        say(5, f"Matching {len(named)} named components from file metadata")
         R = rotation(main, FACES)
         unseen = _name_from_file(res["components"], named, T, R, geoms[main], R[2], lib)
     fs = free_space(res, lib, rules, is_board)
-    say(6, "free space and heat")
+    say(6, "Computing clearance and thermal data")
     heat = heat_map(res, lib, rules)
     sc_res = None
     if parts_json and os.path.exists(parts_json):
@@ -497,7 +497,7 @@ def analyse_device(model_path, out_dir, parts_json=None, lib=None, rules=None, p
         ]
         for r_ in rows_other:
             r_["type_source"] = "shape match"
-    say(7, "saving pictures, tables and the viewer file")
+    say(7, "Saving results and generating the twin")
     draw_components(
         res, os.path.join(out_dir, "components.png"), f"{name}: {len(res['components'])} components on the {main} face"
     )
@@ -545,7 +545,7 @@ def analyse_device(model_path, out_dir, parts_json=None, lib=None, rules=None, p
         viewer = None
         logger.warning("viewer file not written: %s", e)
     if not res["components"]:
-        raise modelio.NotABoard("No parts were found on it, so it does not look like a populated circuit board.")
+        raise modelio.NotABoard("No components were detected, so this does not appear to be a populated PCB.")
     summary = dict(
         device=name,
         model=os.path.basename(model_path),
@@ -621,7 +621,7 @@ def analyse_device(model_path, out_dir, parts_json=None, lib=None, rules=None, p
         heat=heat["T"].astype(np.float32),
     )
     write_report(out_dir, summary, res, fs, heat)
-    say(8, "done")
+    say(8, "Complete")
     return summary
 
 

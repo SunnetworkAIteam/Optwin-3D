@@ -181,8 +181,8 @@ def save_truth(bid: str) -> dict[str, Any]:
     """Save the board's current (checked and corrected) parts as the answer key for every run of its input."""
     det = service.detections(bid)
     if not det:
-        raise ValueError("accuracy needs a PCB made from a photo")
-    return accuracy.save_truth(bid, det["parts"], source="checked in Photo & edit")
+        raise ValueError("Ground truth requires a PCB imported from a 2D capture.")
+    return accuracy.save_truth(bid, det["parts"], source="verified in Capture & edit")
 
 
 def metrics_overview() -> dict[str, Any]:
@@ -262,12 +262,12 @@ def whatif_apply(bid: str, cid: int, x_mm: float, y_mm: float) -> dict[str, Any]
     """Move a part on a photo board for real (the 3D twin, BOM and analysis are rebuilt)."""
     det = service.detections(bid)
     if not det:
-        raise ValueError("moving parts for real works on PCBs made from a photo; on 3D files it is a what-if only")
+        raise ValueError("Applying a placement is available for PCBs imported from a 2D capture; for 3D models it is simulation only.")
     a = service.analysis(bid)
     c = service._component(a, cid)
     box = c.get("img_box")
     if not box:
-        raise ValueError("this part has no position on the photo")
+        raise ValueError("This component has no position in the capture.")
     bw, bh = box[2] - box[0], box[3] - box[1]
     dx = (x_mm - c["x_mm"]) * bw / max(c["width_mm"], 1e-6)
     dy = -(y_mm - c["y_mm"]) * bh / max(c["length_mm"], 1e-6)  # photo y grows downwards
@@ -306,13 +306,13 @@ def start_inspection(bid: str, photo_path: str, mode: str = "quick", planted: li
     """Inspect a new photo of the board against its twin in the background. Returns the job id."""
     folder = store.board_dir(bid)
     if not os.path.exists(os.path.join(folder, "photo.jpg")):
-        raise ValueError("inspection compares photos, so the twin must have been made from a photo")
+        raise ValueError("Inspection requires a twin generated from a 2D capture.")
     os.makedirs(os.path.join(folder, "inspections"), exist_ok=True)
     board = store.get_board(bid) or {}
     jid = jobs.new_id("inspection")
 
     def work(progress) -> dict[str, Any]:
-        progress("aligning the new photo to the twin")
+        progress("Aligning the new capture to the twin")
         twin_photo = Image.open(os.path.join(folder, "photo.jpg"))
         new = Image.open(photo_path)
         new.load()
@@ -322,7 +322,7 @@ def start_inspection(bid: str, photo_path: str, mode: str = "quick", planted: li
             from l3d.photo import vision
 
             model = "fake" if board.get("note") == "demo" else (board.get("model") or llm.role_model("detect"))
-            progress(f"finding parts in the new photo ({model})")
+            progress(f"Detecting components in the new capture ({model})")
             if model == "fake":
                 service._ensure_demo_stand_in()
             det = vision.analyze(new, model=model, do_verify=False, passes=1, workers=config.app_config().ai_parallel)
@@ -359,7 +359,7 @@ def add_view(bid: str, upload_path: str, filename: str) -> dict[str, Any]:
     folder = multiview.views_dir(store.board_dir(bid))
     ext = os.path.splitext(filename)[1].lower()
     if ext not in multiview.PHOTO_EXT | multiview.VIDEO_EXT:
-        raise ValueError("add a photo (JPG, PNG, WEBP) or a video (MP4, MOV, WEBM)")
+        raise ValueError("Add a capture (JPG, PNG, WEBP) or a video (MP4, MOV, WEBM).")
     stem = store.slugify(os.path.splitext(os.path.basename(filename))[0])
     dst = os.path.join(folder, f"{stem}{ext}")
     k = 1
@@ -376,12 +376,12 @@ def start_height_refine(bid: str) -> str:
     board = store.get_board(bid) or {}
     det = service.detections(bid)
     if not det:
-        raise ValueError("height measurement updates PCBs made from a photo; 3D files already carry real heights")
+        raise ValueError("Height measurement applies to PCBs imported from a 2D capture; 3D models already include exact heights.")
     folder = store.board_dir(bid)
     views = multiview.list_views(folder)
     images = [os.path.join(multiview.views_dir(folder), n) for n in views["photos"] + views["frames"]]
     if not images:
-        raise ValueError("add at least one angled photo or a video first")
+        raise ValueError("Add at least one angled capture or a video first.")
 
     def work(progress) -> dict[str, Any]:
         a = service.analysis(bid)

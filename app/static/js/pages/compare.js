@@ -53,18 +53,18 @@ function numbersTable(r) {
   const acc = (x, k) => x.accuracy?.[k] ?? null;
   return `<table class="tbl" style="max-width:760px"><tr><th></th><th class="num">A: ${esc(A.name)}</th><th class="num">B: ${esc(B.name)}</th></tr>
     <tr><td>AI model</td><td class="num">${esc(A.model || "–")}</td><td class="num">${esc(B.model || "–")}</td></tr>
-    ${row("Parts found", A.quality.parts, B.quality.parts, (v) => num(v, 0))}
-    ${row("Named with confidence", A.quality.identified, B.quality.identified, (v) => num(v, 0))}
+    ${row("Components detected", A.quality.parts, B.quality.parts, (v) => num(v, 0))}
+    ${row("Identified with confidence", A.quality.identified, B.quality.identified, (v) => num(v, 0))}
     ${row("Coverage (estimated)", A.quality.coverage, B.quality.coverage, pct)}
     ${row("Average confidence", A.quality.avg_confidence, B.quality.avg_confidence, pct)}
-    ${row("Low-confidence parts", A.quality.low_confidence, B.quality.low_confidence, (v) => num(v, 0), false)}
-    ${row("Precision (answer key)", acc(A, "precision"), acc(B, "precision"), pct)}
-    ${row("Recall (answer key)", acc(A, "recall"), acc(B, "recall"), pct)}
-    ${row("F1 (answer key)", acc(A, "f1"), acc(B, "f1"), pct)}
+    ${row("Low-confidence components", A.quality.low_confidence, B.quality.low_confidence, (v) => num(v, 0), false)}
+    ${row("Precision (ground truth)", acc(A, "precision"), acc(B, "precision"), pct)}
+    ${row("Recall (ground truth)", acc(A, "recall"), acc(B, "recall"), pct)}
+    ${row("F1 (ground truth)", acc(A, "f1"), acc(B, "f1"), pct)}
     ${row("AI cost", A.cost_usd, B.cost_usd, money, false)}
     ${row("Analysis time", A.analysis_sec, B.analysis_sec, secs, false)}
     ${row("Tokens in", A.tokens_in, B.tokens_in, (v) => (v == null ? "–" : v.toLocaleString()), false)}
-    </table><p class="note">Green marks the better value. Accuracy needs an answer key: check a run in Photo &amp; edit and save it as the answer key.</p>`;
+    </table><p class="note">Green indicates the better value. Accuracy requires ground truth: verify a run in Capture &amp; edit and set it as ground truth.</p>`;
 }
 
 function diffLists(r) {
@@ -80,9 +80,9 @@ function diffLists(r) {
     : "";
   return `${both}${section(r.same_input ? "Only in A (missed by B)" : "Only in A", d.only_a, item)}
     ${section(r.same_input ? "Only in B (missed by A)" : "Only in B", d.only_b, item)}
-    ${section("Named differently", d.renamed, (e) => `<li>#${e.a.id} ${esc(e.a.type)} in A, ${esc(e.b.type)} in B</li>`)}
+    ${section("Identified differently", d.renamed, (e) => `<li>#${e.a.id} ${esc(e.a.type)} in A, ${esc(e.b.type)} in B</li>`)}
     ${section("Moved or resized", d.moved, (e) => `<li>#${e.a.id} ${esc(e.a.name)}: ${e.shift_mm != null ? `moved ${num(e.shift_mm)} mm` : ""}${e.size_change ? `, size ${Math.round(e.size_change * 100)}% different` : ""}</li>`)}
-    ${r.same_input && !d.only_a.length && !d.only_b.length && !d.renamed.length && !d.moved.length ? '<p class="note">Both runs found the same parts in the same places.</p>' : ""}`;
+    ${r.same_input && !d.only_a.length && !d.only_b.length && !d.renamed.length && !d.moved.length ? '<p class="note">No differences found: both runs detected identical components and positions.</p>' : ""}`;
 }
 
 async function run(a, b) {
@@ -121,28 +121,28 @@ async function run(a, b) {
     bomDiff = r.bom_diff;
     $("#cmp-out").innerHTML =
       `<div class="two-col" style="margin-top:12px"><section class="card"><h3>Numbers</h3>${numbersTable(r)}</section>
-      <section class="card"><h3>Part differences</h3>${diffLists(r)}</section></div>
+      <section class="card"><h3>Component differences</h3>${diffLists(r)}</section></div>
       <section class="card bomdiff" style="margin-top:16px">${bomChanges(r.bom_diff)}</section>
       <section class="card" style="margin-top:16px"><h3>PCB summary</h3><div class="tblwrap">${r.summary.markdown ? renderMd(r.summary.markdown) : ""}</div>
       <ul>${r.summary.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></section>`;
   } catch (e) {
-    $("#cmp-out").innerHTML = `<p class="note">Could not compare: ${esc(e.message)}</p>`;
+    $("#cmp-out").innerHTML = `<p class="note">Couldn't complete the comparison: ${esc(e.message)}</p>`;
   }
 }
 
 // ------------------------------------------------------------------ one page, two jobs: compare PCBs, inspect a photo
 /** The switch at the top of Compare and Inspect, which are one page with two modes. */
 export function modeSwitch(active) {
-  return `<button data-mode="compare" class="${active === "compare" ? "on" : ""}">Compare PCBs</button><button data-mode="inspect" class="${
+  return `<button data-mode="compare" class="${active === "compare" ? "on" : ""}">Compare PCBs or runs</button><button data-mode="inspect" class="${
     active === "inspect" ? "on" : ""
-  }">Inspect a new photo</button>`;
+  }">Inspect a new capture</button>`;
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest(".mode-switch button[data-mode]");
   if (!b || b.classList.contains("on")) return;
   if (b.dataset.mode === "compare") return go("/compare");
   const bid = S.current || S.boards.filter((x) => x.status === "ready").at(-1)?.id;
-  if (!bid) return toast("Add a PCB first: drop a board photo in the Workspace");
+  if (!bid) return toast("No PCBs yet. Import one from the Workspace to begin.");
   go(`/inspect/${bid}`);
 });
 
@@ -167,10 +167,10 @@ function bomChanges(d) {
     ["removed", "Only in A", c.removed],
     ["quantity", "Quantity", c.quantity],
     ["cost", "Cost", c.cost],
-    ["all", "Every line", d.changes.length],
+    ["all", "All lines", d.changes.length],
   ];
   return `<div class="bomdiff-head"><div><h3>BOM changes</h3>
-      <p class="note">Line by line from A to B: same part type, part number or value, and package.</p></div>
+      <p class="note">Line-by-line comparison from A to B, matched on component type, part number or value, and package.</p></div>
       <div class="bomdiff-sum"><span><b>${d.parts_a}</b> to <b>${d.parts_b}</b> parts</span>
       <span><b>${money(d.cost_a)}</b> to <b>${money(d.cost_b)}</b> est. cost <em class="${delta > 0 ? "up" : delta < 0 ? "down" : ""}">${delta > 0 ? "+" : ""}${money(delta)}</em></span></div></div>
     <div class="seg" id="bd-tabs">${tabs.map(([k, label, n]) => `<button data-k="${k}" class="${bomShow === k ? "on" : ""}">${label} <em>${n}</em></button>`).join("")}</div>
@@ -181,9 +181,9 @@ function bomChangeTable(d) {
   const rows = d.changes.filter((x) =>
     bomShow === "all" ? true : bomShow === "changed" ? x.change !== "same" : x.change === bomShow,
   );
-  if (!rows.length) return '<p class="note">No lines here.</p>';
+  if (!rows.length) return '<p class="note">No lines in this view.</p>';
   const arrow = (a, b, f = (v) => v) => (a === b ? f(a) : `<span class="was">${f(a)}</span> → <b>${f(b)}</b>`);
-  return `<table class="tbl"><tr><th>Change</th><th>Part</th><th>Part number / value</th><th>Package</th><th class="num">Qty A → B</th><th class="num">Cost A → B</th><th>References</th></tr>${rows
+  return `<table class="tbl"><tr><th>Change</th><th>Component</th><th>Part number / value</th><th>Package</th><th class="num">Qty A → B</th><th class="num">Cost A → B</th><th>References</th></tr>${rows
     .map(
       (x) => `<tr><td><span class="pill ${CHANGE[x.change][1]}">${CHANGE[x.change][0]}</span></td>
         <td>${esc(x.name || x.type)}<div class="note">${esc(x.function || "")}</div></td>
@@ -270,7 +270,7 @@ async function openChat(a, b, nameA, nameB, sameInput) {
     past = [];
   }
   if (!past.length)
-    addMsg("bot", "Ask me anything about these two runs: differences, accuracy, cost, time or a single part.");
+    addMsg("bot", "Ask me anything about this comparison: differences, accuracy, cost, processing time or individual components.");
   for (const m of past) addMsg(m.role === "user" ? "user" : "bot", m.role === "user" ? esc(m.content) : m.content);
 }
 
@@ -341,7 +341,7 @@ onPage("compare", async ({ a, b }) => {
   $("#cmp-go").onclick = () => {
     const na = $("#cmp-a").value,
       nb = $("#cmp-b").value;
-    if (na === nb) return toast("Pick two different runs");
+    if (na === nb) return toast("Select two different runs to compare");
     go(`/compare?a=${na}&b=${nb}`);
   };
   await run(a, b);

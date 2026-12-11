@@ -11,10 +11,10 @@ const map = $("#minimap");
 const TOUR_STEP_MS = 9000;
 let tour = null;
 
-const WALK_HELP = `<button class="card-x" data-close-card aria-label="Close" title="Close">×</button><h4>Walking the board</h4>
-  <ul class="how"><li><b>Click the board</b> to walk there</li><li><b>Drag</b> to look around the penguin</li>
-  <li><b>Scroll</b> to zoom in or out</li><li><b>Space</b> to jump</li><li><b>Click a part</b> to walk up to it and open it</li></ul>
-  <p class="note">Arrows or W A S D move the penguin the way you look; Shift runs; Enter opens the part in front of it.</p>`;
+const WALK_HELP = `<button class="card-x" data-close-card aria-label="Close" title="Close">×</button><h4>Walking the PCB</h4>
+  <ul class="how"><li><b>Click the PCB</b> to walk there</li><li><b>Drag</b> to look around the penguin</li>
+  <li><b>Scroll</b> to zoom in or out</li><li><b>Space</b> to jump</li><li><b>Click a component</b> to walk up to it and open it</li></ul>
+  <p class="note">Arrows or W A S D move the penguin the way you look; Shift runs; Enter opens the component in front of it.</p>`;
 
 // the walking tips show once; after that (or after closing them) the walk starts clean
 function walkHelp() {
@@ -50,7 +50,7 @@ export function setMode(mode) {
   }
   if (mode === "explode")
     showCard(
-      "<h4>Exploded view</h4>Taller parts lift higher, so you can see what sits underneath. Click a part to open it.",
+      "<h4>Exploded view</h4>Taller components lift higher to reveal what sits underneath. Click a component to open it.",
     );
   if (mode === "whatif") showPlacement();
   if (mode === "tour") startTour();
@@ -124,7 +124,7 @@ function drawStrip() {
         `<button class="${k < tour.i ? "done" : k === tour.i && tour.extra == null ? "on" : ""}" data-stop="${k}" title="${esc(partOf(id)?.name || "")}"></button>`,
     )
     .join("")}</div>
-    <div class="row-t"><div><b>${tour.extra != null ? "Off the tour" : `Stop ${tour.i + 1} of ${n}`}: ${esc(p?.name || p?.type || "")}</b>
+    <div class="row-t"><div><b>${tour.extra != null ? "Outside the tour" : `Stop ${tour.i + 1} of ${n}`}: ${esc(p?.name || p?.type || "")}</b>
       <p>${p ? narrate(p) : ""}</p></div>
     <div class="tour-acts">
       <button class="icon-btn" data-tour="prev" title="Back" ${tour.i || tour.extra != null ? "" : "disabled"}>‹</button>
@@ -180,7 +180,7 @@ strip.addEventListener("click", (e) => {
 // ------------------------------------------------------------------ what-if: placement on the PCB
 let pending = null,
   placement = null;
-const INTRO = `Drag any part to a new place. It snaps to whole millimeters, slides where it fits and drags where it would collide. Green boxes are the best spots for it.`;
+const INTRO = `Drag any component to a new location. It snaps to whole millimeters, slides freely where it fits and resists collisions. Green boxes mark the optimal placements.`;
 
 function placementHtml() {
   if (!placement) return "";
@@ -192,13 +192,13 @@ function placementHtml() {
     r.keepouts.length ? `${r.keepouts.length} keep-out area${r.keepouts.length > 1 ? "s" : ""}` : null,
   ].filter(Boolean);
   return `<div class="pl-use"><div class="pl-bar"><i style="width:${u.used_pct}%"></i></div>
-      <span><b>${num(u.used_pct)}%</b> of the board used, <b>${num(u.free_pct)}%</b> free; largest free spot <b>${num(u.largest_free_mm2, 0)} mm²</b>${
-        u.crowded.length ? `. Crowded: ${esc(u.crowded.join(", "))}` : ""
+      <span><b>${num(u.used_pct)}%</b> of the PCB used, <b>${num(u.free_pct)}%</b> available; largest open area <b>${num(u.largest_free_mm2, 0)} mm²</b>${
+        u.crowded.length ? `. High-density zones: ${esc(u.crowded.join(", "))}` : ""
       }.</span></div>
     <p class="note">Placement rules: ${rules.length ? esc(rules.join(", ")) : "none set"}. <button class="link" data-rules>Edit rules</button></p>`;
 }
 async function showPlacement() {
-  showCard(`<h4>What-if</h4>${INTRO}`);
+  showCard(`<h4>Simulate</h4>${INTRO}`);
   try {
     placement = await api(`/api/boards/${S.current}/placement`);
   } catch {
@@ -206,7 +206,7 @@ async function showPlacement() {
   }
   if (viewer.mode !== "whatif") return;
   viewer.showZones((placement?.rules.keepouts || []).map((k) => k.box).filter(Boolean));
-  showCard(`<h4>What-if</h4>${INTRO}${placementHtml()}`);
+  showCard(`<h4>Simulate</h4>${INTRO}${placementHtml()}`);
 }
 
 function rulesModal() {
@@ -215,10 +215,10 @@ function rulesModal() {
     `<div class="row ko"><input placeholder="Name" value="${esc(k.label || "")}" data-f="label"><input type="number" step="0.5" placeholder="x mm" value="${k.x ?? ""}" data-f="x">
       <input type="number" step="0.5" placeholder="y mm" value="${k.y ?? ""}" data-f="y"><input type="number" step="0.5" placeholder="width" value="${k.w ?? ""}" data-f="w">
       <input type="number" step="0.5" placeholder="length" value="${k.l ?? ""}" data-f="l"><button class="btn ghost sm" data-del-ko aria-label="Remove">✕</button></div>`;
-  modal(`<h3>Placement rules</h3><p class="note">Checked every time you move a part on this PCB.</p>
-    <div class="row"><div class="field" style="flex:1"><label for="r-gap">Minimum gap between parts (mm)</label><input id="r-gap" type="number" step="0.1" min="0" value="${r.min_gap_mm ?? ""}"></div>
+  modal(`<h3>Placement rules</h3><p class="note">Validated every time you move a component on this PCB.</p>
+    <div class="row"><div class="field" style="flex:1"><label for="r-gap">Minimum clearance between components (mm)</label><input id="r-gap" type="number" step="0.1" min="0" value="${r.min_gap_mm ?? ""}"></div>
       <div class="field" style="flex:1"><label for="r-h">Height limit (mm)</label><input id="r-h" type="number" step="0.5" min="0" value="${r.max_height_mm ?? ""}"></div></div>
-    <h4 class="sec">Keep-out areas</h4><p class="note">Areas where nothing may go, in mm from the board's bottom-left corner.</p>
+    <h4 class="sec">Keep-out areas</h4><p class="note">Restricted zones where no component may be placed, in mm from the PCB's bottom-left corner.</p>
     <div id="r-kos">${r.keepouts.map(row).join("")}</div><button class="btn sm" id="r-add">Add a keep-out area</button>
     <div class="acts"><button class="btn" data-close>Cancel</button><button class="btn primary" id="r-save">Save rules</button></div>`);
   $("#r-add").onclick = () => $("#r-kos").insertAdjacentHTML("beforeend", row());
@@ -266,7 +266,7 @@ viewer.onDrag = async (id, at, phase, e) => {
     r = await ask;
   } catch (err) {
     tip.className = "drag-tip hidden";
-    return showCard(`<h4>What-if</h4>${esc(err.message)}`);
+    return showCard(`<h4>Simulate</h4>${esc(err.message)}`);
   }
   if (ask !== pending) return; // a newer check is on its way
   viewer.setGhostStatus(r.status);
@@ -277,14 +277,14 @@ viewer.onDrag = async (id, at, phase, e) => {
     r.temp_before_c != null ? `${num(r.temp_before_c)} → ${num(r.temp_after_c)} °C` : `${num(r.temp_after_c)} °C`;
   const a = r.area;
   const area = a
-    ? `<p class="ba"><span>Frees <b>${num(a.freed_mm2, 0)} mm²</b> where it was</span><span>Takes <b>${num(a.takes_free_mm2, 0)} mm²</b> of free board here</span>
-       <span>Largest free spot <b>${num(a.largest_free_before_mm2, 0)}</b> → <b>${num(a.largest_free_after_mm2, 0)} mm²</b></span></p>`
+    ? `<p class="ba"><span>Frees <b>${num(a.freed_mm2, 0)} mm²</b> where it was</span><span>Takes <b>${num(a.takes_free_mm2, 0)} mm²</b> of available area here</span>
+       <span>Largest open area <b>${num(a.largest_free_before_mm2, 0)}</b> → <b>${num(a.largest_free_after_mm2, 0)} mm²</b></span></p>`
     : "";
   const canApply = phase === "end" && r.status !== "fail" && S.data.has_photo;
   showCard(`<h4>#${id} ${esc(p.name || p.type)} at x ${num(r.x_mm)}, y ${num(r.y_mm)} mm: <span class="verdict ${r.status}">${esc(r.verdict)}</span></h4>
-    Moved ${num(r.moved_mm)} mm, heat there ${temp}.${area}
+    Moved ${num(r.moved_mm)} mm; temperature at new location ${temp}.${area}
     <ul class="checks">${r.checks.map((c) => `<li class="${c.status}"><b>${esc(c.name)}:</b> ${esc(c.text)}</li>`).join("")}</ul>
-    ${phase === "end" ? `<div class="acts">${canApply ? `<button class="btn sm primary" data-apply="${id}" data-x="${r.x_mm}" data-y="${r.y_mm}">Move it here for real</button>` : ""}<button class="btn sm" data-reset>Put it back</button></div>` : ""}`);
+    ${phase === "end" ? `<div class="acts">${canApply ? `<button class="btn sm primary" data-apply="${id}" data-x="${r.x_mm}" data-y="${r.y_mm}">Apply this placement</button>` : ""}<button class="btn sm" data-reset>Revert</button></div>` : ""}`);
 };
 
 // ------------------------------------------------------------------ buttons inside the card
@@ -300,13 +300,13 @@ card.addEventListener("click", async (e) => {
     return showPlacement();
   }
   if (t.dataset.apply) {
-    showBusy("Moving the part and rebuilding the board");
+    showBusy("Moving the component and regenerating the twin…");
     try {
       await api(`/api/boards/${S.current}/whatif/apply`, {
         json: { part: +t.dataset.apply, x_mm: +t.dataset.x, y_mm: +t.dataset.y },
       });
       await selectBoard(S.current, true, true);
-      toast("Part moved. The BOM saved a new version.");
+      toast("Component moved. New BOM version saved.");
       setMode("whatif");
     } catch (err) {
       toast(err.message, 5000);

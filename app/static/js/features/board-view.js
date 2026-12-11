@@ -38,7 +38,7 @@ export async function selectBoard(bid, keepTab = false, force = false) {
   S.current = bid;
   S.selected = null;
   closeDetail();
-  showBusy("Opening the twin");
+  showBusy("Loading digital twin…");
   try {
     S.data = await api(`/api/boards/${bid}`);
     await viewer.load(bid, S.data);
@@ -46,7 +46,7 @@ export async function selectBoard(bid, keepTab = false, force = false) {
     $("#ctabs [data-c=photo]").disabled = !S.data.has_photo;
     const sm = S.data.summary;
     $("#board-title").innerHTML =
-      `${srcBadge({ source: S.data.source })} <b>${esc(S.data.name)}</b>, ${num(sm.face_size_mm[0], 0)} × ${num(sm.face_size_mm[1], 0)} mm, ${sm.components} parts`;
+      `${srcBadge({ source: S.data.source })} <b>${esc(S.data.name)}</b><span class="meta">${num(sm.face_size_mm[0], 0)} × ${num(sm.face_size_mm[1], 0)} mm · ${sm.components} components</span>`;
     if (!keepTab) ctab("3d");
     loadBom();
     drawValidation();
@@ -55,7 +55,7 @@ export async function selectBoard(bid, keepTab = false, force = false) {
     if (S.layer) applyLayer(S.layer);
     if (S.cTab === "photo") openPhoto();
   } catch (e) {
-    addMsg("bot", "Could not open the board: " + esc(e.message));
+    addMsg("bot", "Couldn't open this PCB: " + esc(e.message));
   }
   hideBusy();
   drawSwitcher();
@@ -67,11 +67,11 @@ onPage("twin", async ({ board, c }) => {
   if (!bid) return go("/boards");
   if (!board) return go(`/twin/${bid}${c ? `?c=${c}` : ""}`); // keep "open Photo & edit" from the History bar
   const b = S.boards.find((x) => x.id === bid);
-  crumbs([["History", "#/boards"], [b?.name || "3D view"]]);
+  crumbs([["History", "#/boards"], [b?.name || "Digital twin"]]);
   if (b && b.status !== "ready") {
     S.wanted = bid;
     showBusy(
-      `<b>${esc(b.name)}</b><span class="note" style="color:#d3ddd9">${esc(b.message || "waiting")}</span><div class="bar"><i style="width:${Math.round((100 * (b.step || 0)) / b.steps)}%"></i></div>`,
+      `<b>${esc(b.name)}</b><span class="note" style="color:var(--view-ink)">${esc(b.message || "Queued")}</span><div class="bar"><i style="width:${Math.round((100 * (b.step || 0)) / b.steps)}%"></i></div>`,
     );
     return;
   }
@@ -127,7 +127,7 @@ export function drawLegend() {
     L.innerHTML = `<div class="title"><span>${esc(info.title)}</span><span>${esc(info.unit)}</span></div>
       <div class="ramp" style="background:linear-gradient(90deg,${info.stops.join(",")})"></div>
       <div class="ends"><span>${num(info.range[0], 0)}</span><span>${num(info.range[1], 0)}</span></div>
-      <div class="note" style="color:#a9b6b1;margin-top:4px">${esc(info.note)}</div>`;
+      <div class="note" style="color:var(--view-muted);margin-top:4px">${esc(info.note)}</div>`;
   } else if (viewer.opts.types && S.data) {
     const counts = {};
     S.data.parts.forEach((p) => (counts[p.type] = (counts[p.type] || 0) + 1));
@@ -166,6 +166,6 @@ $("#right-toggle").onclick = () => {
   const twin = $(".twin");
   const closed = twin.classList.toggle("panel-closed");
   $("#right-toggle").setAttribute("aria-expanded", String(!closed));
-  $("#right-toggle").title = closed ? "Show the panel" : "Hide the panel";
+  $("#right-toggle").title = closed ? "Show panel" : "Hide panel";
   setTimeout(() => viewer.resize(), 50);
 };

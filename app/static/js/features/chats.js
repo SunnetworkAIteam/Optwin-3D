@@ -4,7 +4,7 @@ import { $, ago, esc } from "../core/dom.js";
 import { S, session } from "../core/state.js";
 import { addMsg } from "./chat.js";
 
-export const GREETING = `Hi, I'm your PCB assistant. Ask about the PCB on screen, for example:\n- *Give me the BOM*\n- *What runs hottest?*\n- *Alternatives for this part* (select a part first)\n- *Replace U1 with a 19x19 chip*\n- *Ask the expert panel if this board is ready*`;
+export const GREETING = `Hi, I'm your PCB assistant. Ask me anything about the PCB on screen, for example:\n- *Give me the BOM*\n- *What runs hottest?*\n- *Alternatives for this part* (select a component first)\n- *Replace U1 with a 19x19 chip*\n- *Ask the expert panel if this PCB is ready*`;
 
 export function newChat() {
   session.start();

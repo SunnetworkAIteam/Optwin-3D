@@ -30,7 +30,7 @@ export async function uploadBoard(f, isPhoto) {
     startScan(f, isPhoto);
     refresh();
   } catch (err) {
-    toast("Upload failed: " + err.message, 6000);
+    toast("Upload failed. " + err.message + " Please try again.", 6000);
   }
 }
 for (const [id, isPhoto] of [
@@ -53,12 +53,12 @@ $("#up-part").onchange = async (e) => {
     const p = await api("/api/parts", { method: "POST", body: fd });
     addMsg(
       "bot",
-      `Measured **${esc(p.name)}**: ${esc(p.type)} (${Math.round(p.type_confidence * 100)}% sure), ${p.w_mm} × ${p.d_mm} × ${p.h_mm} mm, ${esc(p.shape)}, about ${p.heat_w} W.\n\nAsk: *Where should I mount it?*`,
+      `Analyzed **${esc(p.name)}**: ${esc(p.type)} (${Math.round(p.type_confidence * 100)}% confidence), ${p.w_mm} × ${p.d_mm} × ${p.h_mm} mm, ${esc(p.shape)}, about ${p.heat_w} W.\n\nTry asking: *Where should I mount it?*`,
     );
-    toast(`${p.name} added to your parts`);
+    toast(`${p.name} added to your components`);
     refresh();
   } catch (err) {
-    toast("Could not read the part: " + err.message, 6000);
+    toast("Unable to read this file. " + err.message, 6000);
   }
 };
 

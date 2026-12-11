@@ -78,7 +78,7 @@ def overview(board: dict[str, Any], rows: list[dict[str, Any]], totals: dict[str
     parts = [r for r in rows if r["kind"] == "part"]
     out = []
     what = f"a {kind} PCB" if kind else "a PCB"
-    src = "a photo" if s.get("source") == "photo" else "a 3D file"
+    src = "a 2D capture" if s.get("source") == "photo" else "a 3D model"
     if size[0]:
         out.append(f"{board['name']} is {what} of {size[0]:.0f} × {size[1]:.0f} mm, measured from {src}.")
     else:
@@ -95,7 +95,7 @@ def overview(board: dict[str, Any], rows: list[dict[str, Any]], totals: dict[str
             f"all parts together give off about {totals['total_heat_w']:.0f} W."
         )
     if s.get("free_pct") is not None:
-        out.append(f"{s['free_pct']}% of the board surface is free for new parts.")
+        out.append(f"{s['free_pct']}% of the PCB surface is available for new components.")
     if totals.get("total_cost") is not None:
         how = "with your prices" if totals.get("priced_by_you") else "at typical prices"
         out.append(f"The parts cost an estimated {_money(totals['total_cost'])} {how}.")
@@ -215,7 +215,7 @@ footer{{margin-top:28px;padding-top:10px;border-top:1px solid var(--line);color:
     }</span>
 <div class="meta">PCB report<br>{_e(now)}</div></header>
 <h1>{_e(board.get("name", bid))}</h1>
-<p class="sub">Measured from {"a photo" if s.get("source") == "photo" else "a 3D file"} on {_e(analyzed)}{
+<p class="sub">Analyzed from {"a 2D capture" if s.get("source") == "photo" else "a 3D model"} on {_e(analyzed)}{
         f", AI model {_e(board.get('model'))}" if board.get("model") else ""
     }</p>
 <div class="hero">

@@ -29,11 +29,11 @@ async function recent() {
 export async function openExplore() {
   modal(`<button class="card-x" data-close aria-label="Close" title="Close">×</button>
     <div class="ex">
-      <h3>Start exploring</h3>
+      <h3>Get started</h3>
       <label class="ex-drop" id="ex-drop">
         <input type="file" id="ex-file" accept="${ACCEPT}" hidden />
         <span class="ex-ic"><svg viewBox="0 0 24 24"><path d="M12 16V4M6 10l6-6 6 6M4 20h16" /></svg></span>
-        <b>Choose your model</b>
+        <b>Select a capture, CAD model or 3D scan</b>
       </label>      <div class="ex-recent" id="ex-recent"></div>
     </div>`);
   const drop = $("#ex-drop");
@@ -50,11 +50,11 @@ export async function openExplore() {
   const list = await recent();
   const box = $("#ex-recent");
   if (box && list.length)
-    box.innerHTML = `<h4>Pick up where you left off</h4>${list
+    box.innerHTML = `<h4>Recent PCBs</h4>${list
       .map(
         (b) =>
           `<button type="button" class="ex-item" data-open="${esc(b.id)}"><b>${esc(b.name)}</b><span>${
-            b.parts ? `${b.parts} parts` : ""
+            b.parts ? `${b.parts} components` : ""
           }</span><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg></button>`,
       )
       .join("")}`;

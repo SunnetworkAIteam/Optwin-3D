@@ -17,8 +17,8 @@ function boardCost(b) {
   if (!b.calls && b.analysis_sec == null) return "";
   return `<h4 class="sec">Cost and time to analyze this PCB</h4><div class="kpis">
     <div class="kpi"><b>${money(b.cost_usd)}</b><span>AI cost</span></div>
-    <div class="kpi"><b>${secs(b.analysis_sec)}</b><span>analysis time</span></div>
-    <div class="kpi"><b>${money(b.cost_per_named_part_usd)}</b><span>per named part</span></div></div>
+    <div class="kpi"><b>${secs(b.analysis_sec)}</b><span>Analysis time</span></div>
+    <div class="kpi"><b>${money(b.cost_per_named_part_usd)}</b><span>Per identified component</span></div></div>
     <table class="spec" style="margin-top:12px">
       <tr><td>AI calls</td><td>${b.calls} · ${health(b)}</td></tr>
       <tr><td>Tokens in / out</td><td>${tokens(b.tokens_in, b.tokens_out)}</td></tr>
@@ -31,9 +31,9 @@ function appUsage(m) {
   const t = m.totals;
   if (!t.calls) return "";
   let h = `<h4 class="sec">AI usage (all PCBs and chats)</h4><div class="kpis">
-    <div class="kpi"><b>${money(t.cost_usd)}</b><span>total AI cost</span></div>
-    <div class="kpi"><b>${money(m.avg_cost_per_board_usd)}</b><span>average per PCB</span></div>
-    <div class="kpi"><b>${pct(t.cache_hit_rate)}</b><span>calls from cache (free)</span></div></div>
+    <div class="kpi"><b>${money(t.cost_usd)}</b><span>Total AI cost</span></div>
+    <div class="kpi"><b>${money(m.avg_cost_per_board_usd)}</b><span>Average per PCB</span></div>
+    <div class="kpi"><b>${pct(t.cache_hit_rate)}</b><span>Cache hit rate (no charge)</span></div></div>
     <p class="note">${t.calls} calls · ${tokens(t.tokens_in, t.tokens_out)} tokens in / out · ${health(t)}${t.errors ? " · lower ML_AI_PARALLEL in .env if calls are rate-limited" : ""}</p>`;
   h +=
     `<table class="tbl"><tr><th>Model</th><th>Job</th><th>Calls</th><th>Cached</th><th>Failed</th><th>Tokens in/out</th><th>Avg time</th><th>Cost</th></tr>` +
@@ -46,7 +46,7 @@ function appUsage(m) {
     "</table>";
   if (m.boards.length)
     h +=
-      `<h4 class="sec">Cost per PCB (analysis)</h4><table class="tbl"><tr><th>PCB</th><th>Calls</th><th>Analysis time</th><th>Named parts</th><th>Per part</th><th>Cost</th></tr>` +
+      `<h4 class="sec">Cost per PCB (analysis)</h4><table class="tbl"><tr><th>PCB</th><th>Calls</th><th>Analysis time</th><th>Identified components</th><th>Per component</th><th>Cost</th></tr>` +
       m.boards
         .map(
           (b) =>
@@ -73,14 +73,14 @@ function accuracyAndRuns(runs) {
   let h = "";
   if (me?.accuracy) {
     const a = me.accuracy;
-    h += `<h4 class="sec">Accuracy against the answer key</h4><div class="kpis">
-      <div class="kpi"><b>${pct(a.precision)}</b><span>precision: found parts that are real</span></div>
-      <div class="kpi"><b>${pct(a.recall)}</b><span>recall: real parts found</span></div>
+    h += `<h4 class="sec">Accuracy against ground truth</h4><div class="kpis">
+      <div class="kpi"><b>${pct(a.precision)}</b><span>Precision: detections that are real components</span></div>
+      <div class="kpi"><b>${pct(a.recall)}</b><span>Recall: real components detected</span></div>
       <div class="kpi"><b>${pct(a.f1)}</b><span>F1 score</span></div>
-      <div class="kpi"><b>${pct(a.naming)}</b><span>named correctly</span></div></div>
-      <p class="note">${a.matched} of ${a.truth} parts in the answer key matched (${esc(a.truth_source)}).</p>`;
+      <div class="kpi"><b>${pct(a.naming)}</b><span>Correctly identified</span></div></div>
+      <p class="note">${a.matched} of ${a.truth} components in the ground truth matched (${esc(a.truth_source)}).</p>`;
   } else if (S.data.source === "photo") {
-    h += `<p class="note">No answer key yet. Check the parts in <b>Photo &amp; edit</b>, then choose <b>Save as answer key</b> to score every AI run of this PCB.</p>`;
+    h += `<p class="note">No ground truth yet. Verify the components in <b>Capture &amp; edit</b>, then choose <b>Set as ground truth</b> to score every AI run on this PCB.</p>`;
   }
   if (S.data.source === "photo") {
     const models = (S.status?.detect_models || []).map(
@@ -88,8 +88,8 @@ function accuracyAndRuns(runs) {
         `<option value="${esc(m.model)}" ${m.ready ? "" : "disabled"}>${esc(m.label)}${m.ready ? "" : " (no key)"}</option>`,
     );
     h += `<h4 class="sec">Runs of this PCB (${runs.length})</h4>
-      <div class="row"><select id="v-model" aria-label="AI model">${models.join("")}</select><button class="btn sm" id="v-rerun">Run again</button></div>
-      ${runs.length > 1 ? `<p class="note"><a href="#/compare?a=${runs[0].id}&b=${runs.at(-1).id}">Compare the first and the latest run part by part</a></p>` : ""}`;
+      <div class="row"><select id="v-model" aria-label="AI model">${models.join("")}</select><button class="btn sm" id="v-rerun">Re-run analysis</button></div>
+      ${runs.length > 1 ? `<p class="note"><a href="#/compare?a=${runs[0].id}&b=${runs.at(-1).id}">Compare the first and latest runs, component by component</a></p>` : ""}`;
   }
   return h;
 }
@@ -99,7 +99,7 @@ async function rerun() {
     const model = S.data.note === "demo" ? null : $("#v-model").value;
     const r = await api(`/api/boards/${S.current}/rerun`, { json: { model } });
     S.wanted = r.id;
-    toast("Running the analysis again. The new run opens when it is ready.");
+    toast("Re-running analysis. The new run will open automatically when it's ready.");
     const { refresh } = await import("../features/boards.js");
     refresh();
   } catch (e) {
@@ -111,7 +111,7 @@ async function rerun() {
 export async function drawValidation() {
   const el = $("#valid");
   if (!S.data) {
-    el.innerHTML = '<p class="note">Open a PCB to see how complete and reliable its extraction is.</p>';
+    el.innerHTML = '<p class="note">Open a PCB to review its detection coverage and reliability.</p>';
     return;
   }
   const sm = S.data.summary,
@@ -131,29 +131,29 @@ export async function drawValidation() {
       "vrm heatsink",
       "i/o ports",
     ].filter((t) => !S.data.parts.some((p) => p.type === t));
-    h += `<h4 class="sec">Extraction from the photo</h4><div class="kpis">
-      <div class="kpi"><b>${v.found}</b><span>parts found</span></div><div class="kpi"><b>${v.identified}</b><span>named with confidence</span></div>
-      <div class="kpi"><b>${v.n_est ? Math.round(v.n_est) : "–"}</b><span>estimated total on the board</span></div></div>
+    h += `<h4 class="sec">Extraction from the 2D capture</h4><div class="kpis">
+      <div class="kpi"><b>${v.found}</b><span>Components detected</span></div><div class="kpi"><b>${v.identified}</b><span>Identified with confidence</span></div>
+      <div class="kpi"><b>${v.n_est ? Math.round(v.n_est) : "–"}</b><span>Estimated total on the PCB</span></div></div>
       <div style="margin-top:12px">Coverage <b>${pct(v.coverage)}</b><div class="meter"><i style="width:${(v.coverage || 0) * 100}%"></i></div></div>
       <div style="margin-top:8px">Extraction (found and named) <b>${pct(v.extraction)}</b><div class="meter"><i style="width:${(v.extraction || 0) * 100}%;background:var(--accent)"></i></div></div>
       <table class="spec" style="margin-top:12px">
-        <tr><td>How it was checked</td><td>Two independent AI looks: the photo, then the photo rotated 90° with smaller tiles. Pass 1 found ${v.n1}, pass 2 found ${v.n2}, both found ${v.matched}. The total is a capture–recapture estimate from their overlap${v.reliable ? "" : " (few matches: treat it as rough)"}.</td></tr>
-        ${v.verify ? `<tr><td>Close-up check</td><td>${v.verify.checked} uncertain parts were zoomed in and named again without our first guess: <b>${v.verify.confirmed} confirmed</b>, ${v.verify.renamed} renamed, ${v.verify.disputed} disagree (listed for review)${v.conf_before != null ? `. Mean confidence went from ${pct(v.conf_before)} to ${pct(v.mean_conf)}` : ""}.</td></tr>` : ""}
-        <tr><td>Mean confidence</td><td>${pct(v.mean_conf)} · ${low} parts below 75% <a href="#" id="v-low">review them</a></td></tr>
+        <tr><td>Method</td><td>Two independent AI passes: the original capture, then the same capture rotated 90° with smaller tiles. Pass 1 found ${v.n1}, pass 2 found ${v.n2}, both found ${v.matched}. The total is a capture–recapture estimate from their overlap${v.reliable ? "" : " (few matches: treat as approximate)"}.</td></tr>
+        ${v.verify ? `<tr><td>Close-up verification</td><td>${v.verify.checked} low-confidence components were re-examined independently at higher zoom: <b>${v.verify.confirmed} confirmed</b>, ${v.verify.renamed} renamed, ${v.verify.disputed} disputed (flagged for review)${v.conf_before != null ? `. Mean confidence went from ${pct(v.conf_before)} to ${pct(v.mean_conf)}` : ""}.</td></tr>` : ""}
+        <tr><td>Mean confidence</td><td>${pct(v.mean_conf)} · ${low} components below 75% <a href="#" id="v-low">Review</a></td></tr>
         <tr><td>Scale</td><td>${esc(sm.scale?.how)} · ${num(sm.scale?.mm_per_px, 4)} mm per pixel</td></tr>
-        <tr><td>Board</td><td>${num(sm.face_size_mm[0], 1)} × ${num(sm.face_size_mm[1], 1)} mm${sm.check?.form_factor ? " · " + esc(sm.check.form_factor) : ""}${sm.check?.brand ? " · " + esc(sm.check.brand + " " + (sm.check.model || "")) : ""}</td></tr>
-        <tr><td>Core parts missing</td><td>${core.length ? core.map(esc).join(", ") : '<span class="pill ok">none</span>'}</td></tr>
+        <tr><td>PCB</td><td>${num(sm.face_size_mm[0], 1)} × ${num(sm.face_size_mm[1], 1)} mm${sm.check?.form_factor ? " · " + esc(sm.check.form_factor) : ""}${sm.check?.brand ? " · " + esc(sm.check.brand + " " + (sm.check.model || "")) : ""}</td></tr>
+        <tr><td>Missing core components</td><td>${core.length ? core.map(esc).join(", ") : '<span class="pill ok">none</span>'}</td></tr>
         <tr><td>AI calls</td><td>${v.calls}${v.failed ? ` · <span style="color:var(--fail)">${v.failed} failed</span>` : ""}${S.settings.show_ai_names ? " · " + esc(v.model) : ""}</td></tr>
-      </table><p class="note">Tiny dark parts can be missed by both looks, so the true total may be a little higher. Fix anything wrong in <b>Photo &amp; edit</b> — your corrections are saved.</p>`;
+      </table><p class="note">Very small, dark components can be missed by both passes, so the actual total may be slightly higher. Correct any errors in <b>Capture &amp; edit</b>; your corrections are saved.</p>`;
   } else {
-    h += `<h4 class="sec">Extraction from the 3D file</h4><div class="kpis">
-      <div class="kpi"><b>${sm.components}</b><span>parts on the main side</span></div><div class="kpi"><b>${sm.other_side_components ?? 0}</b><span>on the other side</span></div>
-      <div class="kpi"><b>${sm.names_from_file ?? 0}/${sm.named_parts_in_file ?? 0}</b><span>named from the file</span></div></div>
+    h += `<h4 class="sec">Extraction from the 3D model</h4><div class="kpis">
+      <div class="kpi"><b>${sm.components}</b><span>Components on the primary side</span></div><div class="kpi"><b>${sm.other_side_components ?? 0}</b><span>On the secondary side</span></div>
+      <div class="kpi"><b>${sm.names_from_file ?? 0}/${sm.named_parts_in_file ?? 0}</b><span>Named from file metadata</span></div></div>
       <table class="spec" style="margin-top:12px"><tr><td>Scan</td><td>${esc(sm.scanner)} · ${sm.points?.toLocaleString?.() ?? sm.points} points · spacing ${num(sm.point_spacing_mm, 3)} mm · noise ${num(sm.noise_mm, 3)} mm</td></tr>
       <tr><td>Pixel size</td><td>${num(sm.pixel_mm, 3)} mm</td></tr></table>`;
     if (sc)
-      h += `<h4 class="sec">Accuracy against the answer key</h4><div class="kpis"><div class="kpi"><b>${sc.found}/${sc.parts_on_face}</b><span>parts found</span></div>
-      <div class="kpi"><b>${num(sc.size_error_pct)}%</b><span>size error</span></div><div class="kpi"><b>${num(sc.free_space_iou_pct)}%</b><span>free-space match</span></div></div>`;
+      h += `<h4 class="sec">Accuracy against ground truth</h4><div class="kpis"><div class="kpi"><b>${sc.found}/${sc.parts_on_face}</b><span>Components detected</span></div>
+      <div class="kpi"><b>${num(sc.size_error_pct)}%</b><span>Size error</span></div><div class="kpi"><b>${num(sc.free_space_iou_pct)}%</b><span>Clearance match</span></div></div>`;
   }
   try {
     const [bm, m, runs] = await Promise.all([

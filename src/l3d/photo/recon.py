@@ -76,14 +76,14 @@ def estimate_scale(parts, lib, W, H, bbox, check=None, override=None):
         keep = [c for c in cands if abs(c[0] / med - 1) < 0.25]
         s = float(np.median([c[0] for c in keep])) if keep else med
         if ff_scale and abs(s / ff_scale - 1) > 0.3:
-            return ff_scale, f"{ff} board size (reference parts disagreed: {s:.3f} vs {ff_scale:.3f} mm/px)", cands
+            return ff_scale, f"{ff} PCB size (reference components disagreed: {s:.3f} vs {ff_scale:.3f} mm/px)", cands
         names = sorted({c[1] for c in keep})
         return s, f"{len(keep)} reference parts ({', '.join(names)})", cands
     if ff_scale:
-        return ff_scale, f"{ff} board size", cands
+        return ff_scale, f"{ff} PCB size", cands
     return (
         ATX_LONG_SIDE_MM / max(bw, bh),
-        "assumed a 305 mm (ATX) long side: no reference parts found — set the board size for exact mm",
+        "assumed a 305 mm (ATX) long side: no reference components found. Set the PCB size for exact dimensions.",
         cands,
     )
 
@@ -146,7 +146,7 @@ def build(photo, det, check, out_dir, lib=None, rules=None, scale_override=None,
     bx1, by1, bx2, by2 = _board_box(parts, check, W, H)
     if board_mm:  # user gave the real board size
         s = (board_mm[0] / (bx2 - bx1) + board_mm[1] / (by2 - by1)) / 2
-        how, cands = f"board size set by you ({board_mm[0]:g} × {board_mm[1]:g} mm)", []
+        how, cands = f"PCB size set manually ({board_mm[0]:g} × {board_mm[1]:g} mm)", []
     else:
         s, how, cands = estimate_scale(parts, lib, W, H, (bx1, by1, bx2, by2), check, scale_override)
     Wmm, Lmm = (bx2 - bx1) * s, (by2 - by1) * s
@@ -243,7 +243,7 @@ def build(photo, det, check, out_dir, lib=None, rules=None, scale_override=None,
                 kind=p["kind"],
                 type=p["type"] if p["type"] in lib else "unknown",
                 type_confidence=round(p["conf"], 2),
-                type_source="photo AI"
+                type_source="capture AI"
                 + (" (both passes)" if p.get("seen") == 2 else "")
                 + (" + close-up" if p.get("verified") in ("confirmed", "renamed") else ""),
                 shape="circle" if p["cyl"] else "rectangle",
@@ -302,7 +302,7 @@ def build(photo, det, check, out_dir, lib=None, rules=None, scale_override=None,
         device=name,
         model="photo",
         source="photo",
-        scanner=f"photo AI ({vs.get('model', '?')})",
+        scanner=f"capture AI ({vs.get('model', '?')})",
         points=None,
         pixel_mm=round(px, 3),
         main_face="top",
@@ -374,7 +374,7 @@ def build(photo, det, check, out_dir, lib=None, rules=None, scale_override=None,
     _draw(photo, comps, os.path.join(out_dir, "components.png"))
     from l3d.geometry.device import draw_free, draw_heat
 
-    draw_free(res, fs, os.path.join(out_dir, "free_space.png"), f"{name}: free space (from the photo)")
+    draw_free(res, fs, os.path.join(out_dir, "free_space.png"), f"{name}: available area (from the capture)")
     draw_heat(res, heat, os.path.join(out_dir, "heat_map.png"), f"{name}: estimated heat")
     return summary
 

@@ -73,19 +73,22 @@ _migrate_lock = threading.Lock()  # separate from the write lock: _connect runs 
 
 DEFAULT_SETTINGS: dict[str, Any] = dict(
     brand="Optwin",
-    tagline="A digital twin you can feel",
+    tagline="From capture to production-ready digital twin",
     accent="#17694F",
     theme="light",
     units="mm",
     show_ai_names=False,
-    welcome="Extract every part, understand it and analyze it on a digital twin.",
+    welcome="Extract every component, understand its role and analyze it on an interactive digital twin.",
 )
 
 # Old default values: when one of these is still saved, the current default is shown instead.
 _RETIRED_DEFAULTS: dict[str, tuple[str, ...]] = {
     "brand": ("Optiq", "optiQa"),
-    "tagline": ("From photo to digital twin", "From photo to 3D"),
-    "welcome": ("Drop a board photo. We map every component, measure it and build it in 3D.",),
+    "tagline": ("From photo to digital twin", "From photo to 3D", "A digital twin you can feel"),
+    "welcome": (
+        "Drop a board photo. We map every component, measure it and build it in 3D.",
+        "Extract every part, understand it and analyze it on a digital twin.",
+    ),
 }
 
 # Words that mean "the part I just uploaded" in a chat question.
@@ -145,8 +148,21 @@ def _write() -> Iterator[sqlite3.Connection]:
             conn.close()
 
 
+def display_name(name: str) -> str:
+    """A readable PCB name from a file-style one: 'gigabyte_a520m_k_v2_1' -> 'Gigabyte A520M K V2.1'.
+
+    Names a person typed (with spaces, or without underscores) are returned unchanged.
+    """
+    if not name or " " in name or "_" not in name:
+        return name
+    text = re.sub(r"(?i)(?<![a-z0-9])v(\d+)_(\d+)(?![a-z0-9])", r"v\1.\2", name)
+    words = [w for w in text.split("_") if w]
+    return " ".join(w.upper() if any(ch.isdigit() for ch in w) or len(w) == 1 else w[:1].upper() + w[1:] for w in words)
+
+
 def _board_row(row: sqlite3.Row) -> dict[str, Any]:
     board = dict(row)
+    board["name"] = display_name(board["name"])
     board["summary"] = json.loads(board["summary"]) if board["summary"] else None
     return board
 
