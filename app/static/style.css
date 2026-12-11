@@ -6109,13 +6109,14 @@ body:not([data-page="splash"]) .ctabs .ctab-link.on {
 
 /* chat: your questions */
 #msgs .msg.user {
-  display: block;
-  align-self: flex-end;
+  display: block !important;
+  align-self: flex-end !important;
   max-width: 85%;
-  padding: 10px 13px;
-  background: #17694f;
-  color: #fff;
+  padding: 10px 13px !important;
+  background: #17694f !important;
+  color: #fff !important;
   border-radius: 12px 12px 4px 12px;
-  opacity: 1;
-  visibility: visible;
+  opacity: 1 !important;
+  visibility: visible !important;
+  height: auto !important;
 }
