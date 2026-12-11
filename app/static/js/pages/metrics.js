@@ -46,7 +46,7 @@ function chart(runs, models, metric) {
     svg += mine
       .map(
         (p) =>
-          `<circle class="dot" cx="${x(p.i)}" cy="${y(p.v)}" r="5" fill="${c}"><title>${esc(p.r.name)}\n${esc(model)}: ${esc(m.fmt(p.v))}\n${new Date(p.r.created * 1000).toLocaleString()}</title></circle>`,
+          `<circle class="dot" cx="${x(p.i)}" cy="${y(p.v)}" r="5" fill="${c}"><title>${esc(p.r.name)}\n${esc(model)}: ${esc(m.fmt(p.v))}</title></circle>`,
       )
       .join("");
   });
@@ -89,13 +89,13 @@ function render() {
       ${models.map((m) => `<tr><td>${esc(m.model)}</td><td class="num">${m.runs}</td><td class="num">${num(m.avg_parts, 0)}</td><td class="num">${pct(m.avg_confidence)}</td><td class="num">${pct(m.avg_coverage)}</td><td class="num">${pct(m.avg_f1)}</td><td class="num">${money(m.avg_cost_usd)}</td><td class="num">${secs(m.avg_sec)}</td></tr>`).join("")}
     </table></div><p class="note">Accuracy is shown for PCBs with ground truth (the sample project includes one; set your own in Capture &amp; edit).</p></section>
     <section class="card" style="margin-top:16px"><h3>All runs</h3><div class="tblwrap" style="margin-top:8px;max-height:420px"><table class="tbl">
-      <tr><th>PCB</th><th>Model</th><th>When</th><th class="num">Components</th><th class="num">Confidence</th><th class="num">F1</th><th class="num">Cost</th><th class="num">Time</th><th></th></tr>
+      <tr><th>PCB</th><th>Model</th><th class="num">Components</th><th class="num">Confidence</th><th class="num">F1</th><th class="num">Cost</th><th class="num">Time</th><th></th></tr>
       ${[...runs]
         .reverse()
         .map(
           (
             r,
-          ) => `<tr><td><a href="#/twin/${r.id}">${esc(r.name)}</a></td><td>${esc(r.model || "–")}</td><td>${new Date(r.created * 1000).toLocaleDateString()}</td><td class="num">${r.quality.parts}</td><td class="num">${pct(r.quality.avg_confidence)}</td><td class="num">${pct(r.accuracy?.f1)}</td><td class="num">${money(r.cost_usd)}</td><td class="num">${secs(r.analysis_sec)}</td>
+          ) => `<tr><td><a href="#/twin/${r.id}">${esc(r.name)}</a></td><td>${esc(r.model || "–")}</td><td class="num">${r.quality.parts}</td><td class="num">${pct(r.quality.avg_confidence)}</td><td class="num">${pct(r.accuracy?.f1)}</td><td class="num">${money(r.cost_usd)}</td><td class="num">${secs(r.analysis_sec)}</td>
         <td>${r.run_of ? `<a href="#/compare?a=${r.run_of}&b=${r.id}">compare with the first run</a>` : ""}</td></tr>`,
         )
         .join("")}
@@ -112,7 +112,7 @@ function render() {
 }
 
 // ------------------------------------------------------------------ AI usage: who and what spent the tokens
-const GROUPS = { feature: "Feature", board: "PCB", user: "Person", day: "Day", model: "Model" };
+const GROUPS = { feature: "Feature", board: "PCB", user: "Person", model: "Model" };
 const usage = { group: "feature", rows: [] };
 const tok = (n) => (n || 0).toLocaleString("en-US");
 
@@ -156,10 +156,6 @@ async function drawUsage() {
 }
 
 const FEATURE = (c) => c.feature || (c.kind === "vision" ? "extraction" : "assistant");
-const DAY = (c) => {
-  const d = new Date(c.t * 1000);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
 
 /** The individual calls behind one row of the usage table. */
 async function showCalls(row, title) {
@@ -169,17 +165,16 @@ async function showCalls(row, title) {
     feature: (c) => FEATURE(c) === row.key,
     board: (c) => (c.board || null) === (row.key || null),
     user: (c) => (c.username || "system") === row.key,
-    day: (c) => DAY(c) === row.key,
     model: (c) => c.model === row.key,
   }[usage.group];
   const calls = all.filter(match).slice(0, 300);
   modal(`<h3>${esc(title)}: ${calls.length} call${calls.length === 1 ? "" : "s"}</h3>
-    <div class="tblwrap" style="max-height:60vh"><table class="tbl"><tr><th>When</th><th>Feature</th><th>Model</th><th>Person</th><th class="num">In</th><th class="num">Out</th><th class="num">Time</th><th class="num">Cost</th></tr>
+    <div class="tblwrap" style="max-height:60vh"><table class="tbl"><tr><th>Feature</th><th>Model</th><th>Person</th><th class="num">In</th><th class="num">Out</th><th class="num">Time</th><th class="num">Cost</th></tr>
     ${calls
       .map(
         (
           c,
-        ) => `<tr><td>${new Date(c.t * 1000).toLocaleString()}</td><td>${esc(FEATURE(c))}</td><td>${esc(c.model)}${c.cached ? ' <span class="pill">cached</span>' : ""}${c.error ? ' <span class="pill fail">failed</span>' : ""}</td>
+        ) => `<tr><td>${esc(FEATURE(c))}</td><td>${esc(c.model)}${c.cached ? ' <span class="pill">cached</span>' : ""}${c.error ? ' <span class="pill fail">failed</span>' : ""}</td>
         <td>${esc(c.username || "system")}</td><td class="num">${tok(c.tokens_in)}</td><td class="num">${tok(c.tokens_out)}</td><td class="num">${c.seconds != null ? secs(c.seconds) : "–"}</td><td class="num">${money(c.cost_usd || 0)}</td></tr>`,
       )
       .join("")}</table></div>

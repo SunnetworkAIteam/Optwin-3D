@@ -3,7 +3,7 @@
 // day) and what needs attention. Also the scan screen while a new board is measured, the PCB switcher in the top bar,
 // and the polling that opens a PCB when it is ready.
 import { api } from "../core/api.js";
-import { $, $$, ago, crumbs, esc, friendlyError, num, toast } from "../core/dom.js";
+import { $, $$, crumbs, esc, friendlyError, num, toast } from "../core/dom.js";
 import { go, onPage, where } from "../core/router.js";
 import { S } from "../core/state.js";
 import { addMsg, send } from "./chat.js";
@@ -66,14 +66,6 @@ try {
 let home = { cards: {}, month: null, activity: [], attention: [] }; // extras from /api/home
 
 const KIND = { photo: "2D capture", "3d": "3D model" };
-/** "just now", "5 min ago", "3 h ago", "yesterday", "on Dec 1". */
-function when(t) {
-  const d = Date.now() / 1000 - t;
-  if (d < 60) return "just now";
-  if (d < 86400) return `${ago(t)} ago`;
-  if (d < 2 * 86400) return "yesterday";
-  return "on " + new Date(t * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-}
 const money = (v) => (v == null ? "" : `$${v < 100 ? v.toFixed(2) : Math.round(v).toLocaleString("en-US")}`);
 const pick = {
   all: () => true,
@@ -106,7 +98,7 @@ function cardHtml(b) {
       ${isBusy(b) ? `<i class="bc-laser"></i><div class="bc-prog"><i style="width:${progress}%"></i></div>` : ""}</div>
     <div class="bc-bd"><div class="bc-nm"><b class="nm">${esc(b.name)}</b><button class="more" data-more="${b.id}" aria-label="More for ${esc(b.name)}">⋯</button></div>
       <div class="bc-meta">${meta}</div>
-      <div class="bc-foot">${isBusy(b) ? "Started" : "Added"} ${when(b.created)}${
+      <div class="bc-foot">${
         b.comments ? `<span class="bc-cm">${b.comments} open comment${b.comments > 1 ? "s" : ""}</span>` : ""
       }</div></div></article>`;
 }
@@ -130,7 +122,9 @@ function rowHtml(b) {
     .filter(Boolean)
     .map(esc)
     .join(" · ");
-  const err = isBad(b) ? ` · <span class="br-err" title="${esc(b.message || "")}">${esc(friendlyError(b.message))}</span>` : "";
+  const err = isBad(b)
+    ? ` · <span class="br-err" title="${esc(b.message || "")}">${esc(friendlyError(b.message))}</span>`
+    : "";
   const cov = x.coverage != null ? Math.round(x.coverage * 100) : null;
   const dash = '<span class="dim">–</span>';
   return `<tr class="brow ${b.id === S.current ? "sel" : ""}" tabindex="0" data-id="${b.id}">
@@ -141,18 +135,17 @@ function rowHtml(b) {
     <td>${cov != null ? `<span class="cbar"><i style="width:${cov}%"></i></span>${cov}%` : dash}</td>
     <td class="num">${x.est_cost != null ? money(x.est_cost) : dash}</td>
     <td class="num">${b.comments ? `<span class="cm">${b.comments} open</span>` : ready ? '<span class="dim">0</span>' : dash}</td>
-    <td class="dim">${when(b.created)}</td>
     <td class="menu-cell"><button class="more" data-more="${b.id}" aria-label="More for ${esc(b.name)}">⋯</button></td></tr>`;
 }
 
 function partRowHtml(p) {
   return `<tr class="brow" tabindex="0" data-pid="${p.id}">
     <td><div class="br-pcb"><div class="br-th noimg">${CUBE}</div><div><b>${esc(p.name)}</b><small>Component · ${esc(p.type)}</small></div></div></td>
-    <td colspan="5" class="dim">${num(p.w)} × ${num(p.d)} × ${num(p.h)} mm · ${num(p.heat_w)} W · click to find where it fits</td>
+    <td colspan="4" class="dim">${num(p.w)} × ${num(p.d)} × ${num(p.h)} mm · ${num(p.heat_w)} W · click to find where it fits</td>
     <td></td><td class="menu-cell"><button class="more" data-pdel="${p.id}" aria-label="Delete ${esc(p.name)}">✕</button></td></tr>`;
 }
 
-const TABLE_HEAD = `<tr><th>PCB</th><th>Status</th><th class="num">Parts</th><th>Coverage</th><th class="num">Est. cost</th><th class="num">Comments</th><th>Updated</th><th></th></tr>`;
+const TABLE_HEAD = `<tr><th>PCB</th><th>Status</th><th class="num">Parts</th><th>Coverage</th><th class="num">Est. cost</th><th class="num">Comments</th><th></th></tr>`;
 const asList = (rows) => `<table class="ws-tbl"><thead>${TABLE_HEAD}</thead><tbody>${rows}</tbody></table>`;
 
 function partCardHtml(p) {
@@ -377,24 +370,14 @@ const KINDS = {
   inspections: ["inspection"],
 };
 let histKind = "all";
-function dayOf(t) {
-  const d = new Date(t * 1000),
-    today = new Date();
-  const days = Math.floor((new Date(today.toDateString()) - new Date(d.toDateString())) / 864e5);
-  return days === 0 ? "Today" : days === 1 ? "Yesterday" : days < 7 ? "Earlier this week" : "Earlier";
-}
 function drawHistory() {
   const list = home.activity.filter((a) => histKind === "all" || KINDS[histKind].includes(a.kind));
-  let last = "",
-    html = "";
+  let html = "";
   for (const a of list) {
-    const day = dayOf(a.t);
-    if (day !== last) html += `<h4>${day}</h4>`;
-    last = day;
     const text = a.who
       ? `<b>${esc(a.who)}</b> ${esc(a.text)} on <b>${esc(a.board_name)}</b>`
       : `<b>${esc(a.board_name)}</b> ${esc(a.text)}`;
-    html += `<div class="ev" data-go="/${a.kind === "version" ? "bom" : "twin"}/${a.board}"><i class="dot ${DOT[a.kind] || "g"}"></i><span>${text}</span><time>${when(a.t)}</time></div>`;
+    html += `<div class="ev" data-go="/${a.kind === "version" ? "bom" : "twin"}/${a.board}"><i class="dot ${DOT[a.kind] || "g"}"></i><span>${text}</span></div>`;
   }
   $("#b-activity").innerHTML = html || '<p class="bp-none">No activity yet.</p>';
 }

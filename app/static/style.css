@@ -6106,3 +6106,16 @@ body:not([data-page="splash"]) .ctabs .ctab-link.on {
   color: var(--ok);
   font-weight: 600;
 }
+
+/* chat: your questions */
+#msgs .msg.user {
+  display: block;
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 10px 13px;
+  background: #17694f;
+  color: #fff;
+  border-radius: 12px 12px 4px 12px;
+  opacity: 1;
+  visibility: visible;
+}

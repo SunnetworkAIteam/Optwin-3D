@@ -1,6 +1,6 @@
 // Saved chats: start a new one, reopen an old one (with its board), all from the picker above the messages.
 import { api } from "../core/api.js";
-import { $, ago, esc } from "../core/dom.js";
+import { $, esc } from "../core/dom.js";
 import { S, session } from "../core/state.js";
 import { addMsg } from "./chat.js";
 
@@ -36,10 +36,7 @@ export async function drawChats() {
   $("#chat-pick").innerHTML =
     (known ? "" : `<option value="${esc(session.id)}" selected>New chat</option>`) +
     S.sessions
-      .map(
-        (s) =>
-          `<option value="${esc(s.id)}" ${s.id === session.id ? "selected" : ""}>${esc(s.title)} (${ago(s.updated)})</option>`,
-      )
+      .map((s) => `<option value="${esc(s.id)}" ${s.id === session.id ? "selected" : ""}>${esc(s.title)}</option>`)
       .join("");
 }
 $("#chat-pick").onchange = (e) => openChat(e.target.value);

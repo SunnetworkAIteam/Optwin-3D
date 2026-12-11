@@ -291,12 +291,11 @@ def _jsonable(x: Any) -> Any:
 def _template(result: dict[str, Any]) -> str:
     """A short summary written from the check results (used when no AI model is set up)."""
     c, sc = result["counts"], result["score"]
-    v = result["version"]
     if not c["fail"] and not c["warn"]:
-        return f"All checks pass on v{v}. The hottest point is {sc['hottest_c']:g} °C and {sc['free_pct']:g}% of the board is free."
+        return f"All checks pass. The hottest point is {sc['hottest_c']:g} °C and {sc['free_pct']:g}% of the board is free."
     found = [i for i in result["issues"] if i["status"] in ("fail", "warn")]
     head = (f"{c['fail']} failing check{'s' if c['fail'] != 1 else ''} and {c['warn']} warning{'s' if c['warn'] != 1 else ''} "
-            f"on v{v}; the hottest point is {sc['hottest_c']:g} °C.")  # fmt: skip
+            f"found; the hottest point is {sc['hottest_c']:g} °C.")  # fmt: skip
     top = found[0]
     line = f" Most urgent: {top['text']}."
     fx = top.get("fix")
@@ -325,24 +324,26 @@ def _summary(bid: str, result: dict[str, Any], explain: bool) -> dict[str, Any]:
     if not model or board.get("note") == "demo" or not llm.available(model) or llm.provider(model) == "fake":
         return out
     facts = dict(
-        version=result["version"], counts=result["counts"], score=result["score"],
+        counts=result["counts"], score=result["score"],
         findings=[{k: i.get(k) for k in ("status", "check", "text", "cause", "fix")}
                   for i in result["issues"] if i["status"] != "info"][:12],
         crowded=[i["zone"] for i in result["issues"] if i["check"] == "crowding"],
     )  # fmt: skip
     system = (
         "You are a senior hardware reliability engineer writing the summary of a design check for a PCB digital twin. "
-        "Use only the facts given. Write 4 to 6 sentences in plain American English: overall verdict first, then the "
-        "most important findings with their causes and the proposed fixes and their measured effect. Refer to parts "
+        "Use only the facts given. Write 3 or 4 short sentences, at most 80 words, in plain American English: the overall "
+        "verdict, the most urgent finding with its cause and its tested fix, and how many other findings have fixes. Refer to parts "
         "as #id with their name. Don't invent numbers, part numbers or parts. No headings or lists."
     )
     try:
         with llm.tagged(board=bid, feature="validation"):
-            ai_text = llm.ask_text(model, system, "Facts (JSON): " + json.dumps(facts, default=str), max_tokens=450,
+            ai_text = llm.ask_text(model, system, "Facts (JSON): " + json.dumps(facts, default=str), max_tokens=300,
                                    kind="validation").strip()  # fmt: skip
     except Exception as e:
         out["error"] = f"{type(e).__name__}: {str(e)[:120]}"
         return out
+    if ai_text and not ai_text.endswith((".", "!", "?")):
+        ai_text = ai_text[: ai_text.rfind(".") + 1] or ai_text  # keep whole sentences only
     if not ai_text:
         return out
     flags = guard.check_output(ai_text, bid, evidence=json.dumps(facts, default=str))
@@ -363,7 +364,6 @@ def report_html(bid: str) -> str:
     if not r:
         raise LookupError("Run the checks first")
     e = html.escape
-    when = time.strftime("%B %d, %Y, %I:%M %p", time.localtime(r["t"]))
     sc = r["score"]
     tone = {"fail": "Fails", "warn": "Warning", "info": "Note"}
     rows = []
@@ -397,7 +397,7 @@ ul{{padding-left:18px}} li{{margin:3px 0}} .n{{color:#56635f}} h2{{font-size:16p
 @media print{{.print{{display:none}} body{{margin:0 auto}} tr{{break-inside:avoid}}}}
 </style></head><body><button class="print" onclick="print()">Print or save as PDF</button>
 <header><div><div class="brand">Optwin</div><h1>Validation report: {e(r["board_name"] or bid)}</h1>
-<div class="meta">Version v{r["version"]}, run {e(when)} by {e(r["by"])} in {r["seconds"]:g} s</div></div>
+<div class="meta">Checked by {e(r["by"])} in {r["seconds"]:g} s</div></div>
 <div class="meta">{r["counts"]["fail"]} failing, {r["counts"]["warn"]} warnings, {r["counts"]["info"]} notes</div></header>
 <div class="kpis"><div class="kpi"><b>{sc["hottest_c"]:g} °C</b><span>Hottest point</span></div>
 <div class="kpi"><b>{sc["over_rating"]}</b><span>Parts over their rating</span></div>

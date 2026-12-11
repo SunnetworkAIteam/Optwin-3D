@@ -399,7 +399,7 @@ async function scenariosModal() {
           (
             s,
           ) => `<tr><td><input type="checkbox" value="${esc(s.id)}" aria-label="Compare ${esc(s.name)}" ${s.stale ? "disabled" : ""}></td>
-          <td><b>${esc(s.name)}</b><div class="note">${s.moves.length} move${s.moves.length > 1 ? "s" : ""}, by ${esc(s.by)}, ${new Date(s.created * 1000).toLocaleDateString()}${s.stale ? `. ${esc(s.stale)}` : ""}</div>${s.note ? `<div class="note">${esc(s.note)}</div>` : ""}</td>
+          <td><b>${esc(s.name)}</b><div class="note">${s.moves.length} move${s.moves.length > 1 ? "s" : ""}, by ${esc(s.by)}${s.stale ? `. ${esc(s.stale)}` : ""}</div>${s.note ? `<div class="note">${esc(s.note)}</div>` : ""}</td>
           <td>${s.overall ? `<span class="sc-tag ${s.overall}">${OVERALL[s.overall]}</span>` : "–"}</td>
           <td class="num">${fmt(key(s, "hottest_c"), "°C")}</td><td class="num">${fmt(key(s, "over_rating"), "")}</td><td class="num">${fmt(key(s, "free_pct"), "%")}</td><td class="num">${fmt(key(s, "violations"), "")}</td>
           <td class="sc-acts"><button class="btn ghost sm" data-show="${esc(s.id)}" ${s.stale ? "disabled" : ""}>Show</button>${S.data.has_photo && !s.stale ? `<button class="btn ghost sm" data-apply-sc="${esc(s.id)}">Apply</button>` : ""}<button class="btn ghost sm" data-del-sc="${esc(s.id)}" aria-label="Delete ${esc(s.name)}">Delete</button></td></tr>`,
@@ -530,7 +530,7 @@ function showChecks(r) {
         ${fix?.kind === "move" && S.data.has_photo ? `<button class="btn ghost sm" data-apply-fix='${esc(JSON.stringify({ part: fix.part, x_mm: fix.x_mm, y_mm: fix.y_mm }))}'>Apply the fix</button>` : ""}</div></li>`;
   };
   const bg =
-    modal(`<div class="row" style="justify-content:space-between;align-items:flex-start"><div><h3>Design checks, v${r.version ?? "–"}</h3>
+    modal(`<div class="row" style="justify-content:space-between;align-items:flex-start"><div><h3>Design checks</h3>
       <p class="note">${c.fail} failing, ${c.warn} warning${c.warn === 1 ? "" : "s"}, ${c.info} note${c.info === 1 ? "" : "s"}. Hottest point ${num(sc.hottest_c)} °C, ${num(sc.free_pct)}% of the board free. Ran in ${num(r.seconds)} s.</p></div>
       <a class="btn sm" href="/api/boards/${encodeURIComponent(r.board)}/validation/report" target="_blank" rel="noopener">Printable report</a></div>
     <div class="v-summary"><p>${esc(r.summary.text)}</p><p class="note">${ai ? `Summary written by ${S.settings.show_ai_names ? esc(r.summary.by) : "AI"} from the check results. ${flagged ? `${flagged} item${flagged > 1 ? "s" : ""} could not be verified against the twin and ${flagged > 1 ? "are" : "is"} marked.` : "Part ids, part numbers and temperatures in it were verified against the twin."}` : "Summary generated from the check results."}</p></div>

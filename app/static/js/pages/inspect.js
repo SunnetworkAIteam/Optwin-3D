@@ -67,7 +67,7 @@ function drawResult(job) {
 async function history() {
   const list = await api(`/api/boards/${board}/inspections`).catch(() => []);
   $("#ins-history").innerHTML = list.length
-    ? `<ul style="margin:8px 0 0;padding-left:18px">${list.map((j) => `<li><a href="#" data-job="${j.id}">${new Date(j.created * 1000).toLocaleString()}</a> <span class="note">${esc(j.meta?.mode || "")}, ${esc(j.status)}</span></li>`).join("")}</ul>`
+    ? `<ul style="margin:8px 0 0;padding-left:18px">${list.map((j, n) => `<li><a href="#" data-job="${j.id}">Inspection ${list.length - n}</a> <span class="note">${esc(j.meta?.mode || "")}, ${esc(j.status)}</span></li>`).join("")}</ul>`
     : '<p class="note">No inspections yet.</p>';
   $$("#ins-history [data-job]").forEach(
     (a) =>
@@ -117,9 +117,7 @@ async function drawViews() {
   const h = v.heights;
   $("#views-info").innerHTML =
     `${v.photos.length} capture(s), ${v.videos.length} video(s)${v.frames.length ? ` (${v.frames.length} frames extracted)` : ""}.` +
-    (h
-      ? ` Last measured ${new Date(h.measured * 1000).toLocaleString()}: ${Object.keys(h.parts).length} component heights from ${h.views} views.`
-      : "") +
+    (h ? ` Measured ${Object.keys(h.parts).length} component heights from ${h.views} views.` : "") +
     (v.videos.length && !v.splat_service
       ? " Videos are kept for a 3D reconstruction service; set SPLAT_SERVICE_URL to connect one."
       : "");

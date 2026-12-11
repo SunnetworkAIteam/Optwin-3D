@@ -126,7 +126,7 @@ export function neighboursCard(d) {
   return `<section class="card"><h3>Neighboring components and history</h3>
     ${d.neighbours.length ? `<p style="margin:10px 0 0">${d.neighbours.map((n) => `<a href="#/part/${S.current}/${n.id}">#${n.id} ${esc(n.ref || n.type)}</a> ${n.dist_mm} mm`).join(", ")}</p>` : '<p class="note">No components within 6 mm.</p>'}
     <h4 class="sec">Edit history</h4>
-    ${d.history.length ? `<ul style="margin:0;padding-left:18px">${d.history.map((h) => `<li>${esc(h.field)}: ${esc(h.value || "removed")} <span class="note">${new Date(h.created * 1000).toLocaleString()}</span></li>`).join("")}</ul>` : '<p class="note">No edits yet.</p>'}</section>`;
+    ${d.history.length ? `<ul style="margin:0;padding-left:18px">${d.history.map((h) => `<li>${esc(h.field)}: ${esc(h.value || "removed")}</li>`).join("")}</ul>` : '<p class="note">No edits yet.</p>'}</section>`;
 }
 
 function askCard(d) {
@@ -222,11 +222,9 @@ const SOURCE = {
 
 /** Where each number on this part came from: the capture, the AI run, the heat model, the library or a person. */
 export function provenanceCard(p) {
-  const when = (t) =>
-    new Date(t * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   const run = p.ai_run?.calls
-    ? `<p class="note">Found by ${esc(p.ai_run.models.join(", "))} in ${p.ai_run.calls} AI call${p.ai_run.calls === 1 ? "" : "s"}: ${(p.ai_run.tokens_in + p.ai_run.tokens_out).toLocaleString("en-US")} tokens, ${money(p.ai_run.cost_usd)}. Current version: v${p.version ?? "–"}.</p>`
-    : `<p class="note">Current version: v${p.version ?? "–"}.</p>`;
+    ? `<p class="note">Found by ${esc(p.ai_run.models.join(", "))} in ${p.ai_run.calls} AI call${p.ai_run.calls === 1 ? "" : "s"}: ${(p.ai_run.tokens_in + p.ai_run.tokens_out).toLocaleString("en-US")} tokens, ${money(p.ai_run.cost_usd)}.</p>`
+    : "";
   return `<section class="card prov"><h3>Where these numbers come from</h3>${run}
     <div class="tblwrap"><table class="tbl"><tr><th>Field</th><th>Value</th><th>Source</th><th>How we got it</th></tr>
     ${p.items
@@ -235,7 +233,7 @@ export function provenanceCard(p) {
           i,
         ) => `<tr><td>${esc(i.field)}</td><td><b>${i.field === "Unit cost" && typeof i.value === "number" ? money(i.value) : esc(String(i.value ?? "–"))}</b></td>
         <td><span class="pill src-${esc(String(i.source).replace(/\s+/g, "-"))}">${esc(SOURCE[i.source] || String(i.source).replace(/^./, (ch) => ch.toUpperCase()))}</span></td>
-        <td>${esc(i.detail || "")}${i.change ? `<div class="note">Last changed by ${esc(i.change.who)}, ${when(i.change.when)}${i.change.version ? `, v${i.change.version}` : ""}</div>` : ""}</td></tr>`,
+        <td>${esc(i.detail || "")}${i.change ? `<div class="note">Last changed by ${esc(i.change.who)}</div>` : ""}</td></tr>`,
       )
       .join("")}</table></div></section>`;
 }

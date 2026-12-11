@@ -2,7 +2,7 @@
 // Open comments show as numbered pins on the 3D board, in the part inspector, in the Comments panel (with
 // filters), as a count on the BOM and the Boards page, and as review notes in the BOM exports.
 import { api } from "../core/api.js";
-import { $, $$, ago, esc, toast } from "../core/dom.js";
+import { $, $$, esc, toast } from "../core/dom.js";
 import { S, viewer } from "../core/state.js";
 
 let threads = []; // the current board's comment threads
@@ -45,7 +45,7 @@ async function openOnPart(id) {
 
 // ------------------------------------------------------------------ rendering
 function when(t) {
-  return `${ago(t.created)} ago${t.updated - t.created > 5 ? ", edited" : ""}`;
+  return t.updated - t.created > 5 ? "edited" : "";
 }
 
 function commentHtml(c, isReply) {

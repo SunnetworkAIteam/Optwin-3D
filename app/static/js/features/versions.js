@@ -6,14 +6,6 @@ import { $, esc, money, num, toast } from "../core/dom.js";
 
 let state = { board: null, list: [], pick: null, base: null };
 
-function when(t) {
-  return new Date(t * 1000).toLocaleString("en-US", {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
 
 /** A small line chart of one number across the versions. */
 function spark(list, key, label, fmt) {
@@ -103,7 +95,7 @@ function drawList() {
       (
         v,
       ) => `<button class="vs-item ${v.n === state.pick ? "on" : ""}" data-n="${v.n}"><b>v${v.n}</b>${v.name ? `<span class="vs-name">${esc(v.name)}</span>` : ""}
-        <span>${esc(v.reason || "Saved")}</span><time>${when(v.t)}</time></button>`,
+        <span>${esc(v.reason || "Saved")}</span></button>`,
     )
     .join("");
   const i = nums.indexOf(state.pick);
