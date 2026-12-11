@@ -61,16 +61,9 @@ function render() {
   const { usage, runs, models } = state.data;
   const t = usage.totals;
   const modelNames = models.map((m) => m.model);
-  const m = state.month;
-  const month = m
-    ? `<section class="card mt-month"><div class="mt-month-h"><h3>This month</h3><span>${esc(m.label)}</span></div><div class="mt-stats">
-        <div><b>${num(m.boards, 0)}</b><span>PCBs</span></div><div><b>${num(m.parts, 0)}</b><span>Components analyzed</span></div>
-        <div><b>${m.coverage != null ? `${Math.round(m.coverage * 100)}%` : "–"}</b><span>Avg. detection coverage</span></div>
-        <div><b>$${m.ai_cost.toFixed(2)}</b><span>AI spend</span></div></div></section>`
-    : "";
   root.innerHTML = `
     <div class="page-head"><div><h1>Metrics</h1>
-      </div></div>${month}    <div class="kpis">
+      </div></div>    <div class="kpis">
       <div class="kpi"><b>${runs.length}</b><span>Analysis runs</span></div>
       <div class="kpi"><b>${money(t.cost_usd)}</b><span>Total AI cost</span></div>
       <div class="kpi"><b>${money(usage.avg_cost_per_board_usd)}</b><span>Average cost per PCB</span></div>

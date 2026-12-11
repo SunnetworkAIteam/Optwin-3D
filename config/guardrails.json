@@ -1,4 +1,4 @@
-﻿{
+{
     "_about":  "Guardrails for the assistant, the part chat and the expert panel. Edit the patterns to tune them; restart the app to apply. Every block or flag is written to the audit trail.",
     "prompt_guard":  {
                          "model":  "meta-llama/Llama-Prompt-Guard-2-22M",

@@ -6108,15 +6108,10 @@ body:not([data-page="splash"]) .ctabs .ctab-link.on {
 }
 
 /* chat: your questions */
-#msgs .msg.user {
-  display: block !important;
-  align-self: flex-end !important;
+#msgs .msg.you {
+  align-self: flex-end;
   max-width: 85%;
-  padding: 10px 13px !important;
-  background: #17694f !important;
-  color: #fff !important;
-  border-radius: 12px 12px 4px 12px;
-  opacity: 1 !important;
-  visibility: visible !important;
-  height: auto !important;
+  background: #17694f;
+  color: #fff;
+  border-bottom-right-radius: 4px;
 }

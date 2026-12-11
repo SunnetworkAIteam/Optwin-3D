@@ -57,7 +57,7 @@ class Verdict:
 @lru_cache(maxsize=1)
 def settings() -> dict[str, Any]:
     """The guardrail settings, with the patterns compiled."""
-    with open(CONFIG_PATH, encoding="utf-8") as f:
+    with open(CONFIG_PATH, encoding="utf-8-sig") as f:
         cfg = json.load(f)
     for key in ("injection_patterns", "secret_patterns", "off_topic_patterns"):
         cfg[key] = [re.compile(p, re.I | re.M) for p in cfg.get(key, [])]

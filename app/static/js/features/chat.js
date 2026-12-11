@@ -22,7 +22,7 @@ function linkParts(html) {
 
 export function addMsg(who, md, by) {
   const d = document.createElement("div");
-  d.className = "msg " + who;
+  d.className = "msg " + (who === "user" ? "you" : who);
   d.innerHTML = who === "bot" ? linkParts(marked.parse(md)) + (by ? `<div class="by">${esc(by)}</div>` : "") : md;
   $("#msgs").appendChild(d);
   $("#msgs").scrollTop = 1e9;
